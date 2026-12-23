@@ -162,6 +162,10 @@ namespace MageCast.Gestures
                     if (at >= radius) break;
                 }
 
+                // and no further than the first wall: the floor carries on under it, the patch does not
+                float wall = ToWall(ground, dir, reached, Along(rs, ys, reached));
+                if (wall < reached) reached = wall;
+
                 shape.Reach[i] = reached;
                 for (int k = 1; k <= Rings; k++)
                     shape.Heights[i * Rings + k - 1] = Along(rs, ys, reached * k / Rings);
@@ -241,6 +245,30 @@ namespace MageCast.Gestures
 
             y = best.point.y - ground.y;
             return Mathf.Abs(y - expected) <= tolerance;
+        }
+
+        /// <summary>
+        /// How far along a spoke the first wall stands, at knee height, or <paramref name="reach"/> if none does.
+        /// The probes come down from 0.8 m up and pass inside anything taller, and the floor runs on under the
+        /// walls: a fire laid against a metre of stone burned whoever stood behind it, in full (23 Dec).
+        /// People, barriers and ice walls do not cut it -- they come and go, the ground stays.
+        /// </summary>
+        static float ToWall(Vector3 ground, Vector3 dir, float reach, float rise)
+        {
+            const float Knee = 0.5f;
+            Vector3 from = ground + Vector3.up * Knee, along = dir * reach + Vector3.up * rise;
+            float length = along.magnitude, nearest = reach;
+            if (length < 0.01f) return reach;
+            foreach (RaycastHit h in Physics.RaycastAll(from, along / length, length, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.normal.y > Projectile.FloorNormal) continue;            // a hump of the ground itself
+                Collider c = h.collider;
+                if (c.GetComponentInParent<Health>() != null || c.GetComponentInParent<PlayerMotor>() != null
+                    || c.GetComponentInParent<CastShield>() != null || c.GetComponentInParent<IceWall>() != null
+                    || StoneFence.Is(c)) continue;
+                nearest = Mathf.Min(nearest, h.distance * reach / length);
+            }
+            return nearest;
         }
 
         /// <summary>The height at <paramref name="r"/> along a spoke, between the probes taken.</summary>
