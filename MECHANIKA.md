@@ -632,7 +632,8 @@ Jsou to **dvě nezávislé branky** a snadno se pletou.
 roztřesením, na které je to nakalibrované" — takže je to číslo nezávislé na tom, který tvar kreslíš.
 
 **Preciznost** rozhoduje o tieru (viz Tiery) a o ničem jiném. Odměna za dobré kreslení je to, co kouzlo na vyšším
-tieru navíc udělá. Velikost tahu nerozhoduje o ničem.
+tieru navíc udělá. Velikost tahu nerozhoduje o ničem; čte se
+celý, i když vyjede z obrazovky (jen jeho čára se zastaví na okraji).
 
 **Rozpoznávač čte runu po čarách.** Tah se zjednoduší na rohy a čáry mezi nimi se porovnají **úhlem**
 s čarami každé runy. Nezáleží, odkud začneš (každá runa se zkouší z obou konců), zrcadlená runa je ale

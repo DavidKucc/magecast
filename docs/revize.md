@@ -166,23 +166,37 @@ dovednosti, proto až od 40 %. Poznáme podle: podíl víru a skoku v jejich kou
 
 | Otázka | Rozhodnutí | Před | Po |
 |---|---|---|---|
-| 1. Velikost kouzel podle tahu | Nechce ji vůbec: **gesto určuje jen kouzlo a tier** | plocha ohně II 1,75–3,50 m, stěna II 2,65–5,29 m, vzduch II 13,2–14,4 m/s | 2,50 m, 3,78 m, 13,8 m/s, vždy |
-| 2. Runa země | Delší trn | průměrná ruka 71 %, odfláknutá 42 % | 97 %, 72 % |
-| 3. Oheň na zemi a bariéra | Zastaví ho (hořící plocha, magma, ohnivá čára) | 24,7 za 5 s za stěnou, 9,0 za 2 s v kopuli | 0 a 0 |
-| 4. Otřes přes ledovou stěnu | Stěna jednou ochrání | 9,5 poškození, 0,12 m | 0 a 0 |
+| 1. Velikost kouzel podle tahu `17037c0` | Nechce ji vůbec: **gesto určuje jen kouzlo a tier** | plocha ohně II 1,75–3,50 m, stěna II 2,65–5,29 m, vzduch II 13,2–14,4 m/s | 2,50 m, 3,78 m, 13,8 m/s, vždy |
+| 2. Runa země `a3a6255` | Delší trn | průměrná ruka 71 %, odfláknutá 42 % | 97 %, 72 % |
+| 3. Oheň na zemi a bariéra `9157756` | Zastaví ho (hořící plocha, magma, ohnivá čára) | 24,7 za 5 s za stěnou, 9,0 za 2 s v kopuli | 0 a 0 |
+| 4. Otřes přes ledovou stěnu `ce5f3ac` | Stěna jednou ochrání | 9,5 poškození, 0,12 m | 0 a 0 |
 | 5. Magma | Neubírat; je to zapsaná výjimka | 50 za 7 s | 50 za 7 s |
-| 6. Kamera na schodech | Vyhladit | 0,10–0,19 m za snímek, na mapách až 0,40 | 0,06–0,08 m |
+| 6. Kamera na schodech `04cd067` | Vyhladit | 0,10–0,19 m za snímek, na mapách až 0,40 | 0,06–0,08 m |
 | 7. Vlastní vzdušná plocha | Vyhazuje dál na 4 m | – | beze změny |
 
 Návrhy 1–10 schválené nejsou a nic z nich v kódu není.
+
+K otázce 1 patřila ještě jedna věc, kterou ukázal až test ve webu: velká runa narazila na okraj obrazovky, zploštila se
+a ztratila tier. Runa vysoká 400 px na 1280×720 měla tier III ve 22 % místo 49 % a 4 % se nepoznala, 600 px se nepoznalo
+19 %. Teď se čte celý tah a na okraji se zastaví jen jeho čára; velikost pak výsledek nemění (`2f73b3e`).
 
 Kouzla nakreslená běžným tahem jsou teď o 43 % větší než dřív (89 % jich mělo 0,7×) a stejná jako u botů. Poškození,
 ze kterého vycházejí tabulky, se nezměnilo: tier má pevné číslo, které dřív dával střed jeho rozsahu.
 
 ## Závěrečné kontroly
 
-- `Audit Spells` nad konečným kódem: 263 ok, 0 chyb (před opravami 227 ok, 37 chyb). Otázky 3 a 4 v něm byly jako
-  informace; od rozhodnutí jsou to kontroly. `Audit Hitboxes`: 0 z 1 472.
+Po změnách z části Rozhodnuto:
+
+- `Audit Spells`: 283 ok, 0 chyb. Přibyla velikost a přesnost gesta, schody a oheň pod bariérou i kopulí.
+  `Audit Hitboxes`: 0 z 1 472. `Audit Movement`: beze změny. `Test Rune Set`: všech 6 run drží.
+- `Audit Walking` (Ruins, Crossing, Valley, 12 běhů, 711 m, 212 skoků u krajů): propadnutí 0. Zaseknutí 1, na výstupku
+  pod mostem na Ruins; měřidlo tam tlačilo do pilíře a směrem od něj se odejde normálně.
+- Skákání do schodů ve sprintu hne obrazem až o 0,14 m za snímek; to je skok sám (tělo 0,13 m), nevyhlazuje se.
+- Konzole Unity po všech auditech: 0 chyb.
+
+Před nimi:
+
+- `Audit Spells`: 263 ok, 0 chyb (před opravami 227 ok, 37 chyb). `Audit Hitboxes`: 0 z 1 472.
 - `Audit Movement`, `Audit Walking` (5 map), audity krytí Temple / Crossing / Valley / Ruins / Layout: v pořádku.
 - `Audit Overlaps`: 0 na všech mapách. `Test Rune Set`: všech 6 run drží.
 - Konzole Unity po všech auditech: 0 chyb.
