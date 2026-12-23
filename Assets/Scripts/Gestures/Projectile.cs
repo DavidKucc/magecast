@@ -535,7 +535,7 @@ namespace MageCast.Gestures
                 shield.Struck(at, BarrierWear() / 30f);
                 if (authoritative) shield.Wear(BarrierWear());
                 Flash(at, 1.1f, 2.2f);
-                if (IsFire && tier >= 3) Explode(at, null);
+                if (IsFire && tier >= 3) Explode(at, null, -heading);
                 if (IsEarth) Quake(at - heading * 0.3f, null);
                 Splash(at, -heading);
                 End();
@@ -569,7 +569,7 @@ namespace MageCast.Gestures
             if (hp != null && hp.IsDead)
             {
                 Flash(at, 1.4f, 2.5f);
-                if (IsFire && tier >= 3) Explode(at, hp);
+                if (IsFire && tier >= 3) Explode(at, hp, -heading);
                 if (IsEarth) Quake(at, hp);
                 End();
                 return true;
@@ -673,12 +673,12 @@ namespace MageCast.Gestures
         /// </summary>
         void TierHit(Health hp, Vector3 at)
         {
-            if (hp == null) { if (IsFire && tier >= 3) Explode(at, null); return; }
+            if (hp == null) { if (IsFire && tier >= 3) Explode(at, null, -velocity.normalized); return; }
 
             if (IsFire && tier >= 2)
                 Burning.Apply(hp, SpellTiers.BurnPerSecond * power, SpellTiers.BurnSeconds, attacker, authoritative, fxEntry);
             if (IsFire && tier >= 3)
-                Explode(at, hp);
+                Explode(at, hp, -velocity.normalized);
 
             if (IsIce && tier >= 3)
             {
@@ -747,10 +747,6 @@ namespace MageCast.Gestures
         }
 
         /// <summary>
-        /// Fire III: a blast around where it struck. Everyone in reach but the one it hit directly takes
-        /// half the hit -- the caster too, if they are that close: point-blank fire costs.
-        /// </summary>
-        /// <summary>
         /// Tier I fire or ice landing on the map: whoever is within SplashRadius takes a share of the
         /// hit, most in the middle, nothing at the edge -- the caster too. Anything solid in between
         /// (a wall, a barrier) shields them. Damage only, and it is not a direct hit: nobody's held
@@ -779,7 +775,7 @@ namespace MageCast.Gestures
         /// showing over it (19 Oct: an earth landing on a wall right by somebody's head did nothing, the
         /// line to the middle of their body ran through the wall).
         /// </summary>
-        static bool Exposed(Vector3 origin, Transform root, Collider c, out float distance)
+        static bool Exposed(Vector3 origin, Transform root, Collider c, out float distance, bool throughPeople = false)
         {
             Hurtbox body = root.GetComponentInParent<Hurtbox>();
             Vector3 nearest, chest, head;
@@ -796,21 +792,30 @@ namespace MageCast.Gestures
                 head = new Vector3(chest.x, c.bounds.max.y - 0.15f, chest.z);
             }
             distance = Vector3.Distance(origin, nearest);
-            return !Shielded(origin, nearest, root) || !Shielded(origin, chest, root) || !Shielded(origin, head, root);
+            return !Shielded(origin, nearest, root, throughPeople) || !Shielded(origin, chest, root, throughPeople)
+                   || !Shielded(origin, head, root, throughPeople);
         }
 
         /// <summary>Whether something solid that is not <paramref name="target"/> lies between two points.</summary>
-        static bool Shielded(Vector3 from, Vector3 to, Transform target)
+        static bool Shielded(Vector3 from, Vector3 to, Transform target, bool throughPeople = false)
         {
             Vector3 d = to - from;
             float length = d.magnitude;
             if (length < 0.01f) return false;
             foreach (RaycastHit h in Physics.RaycastAll(from, d / length, length, ~0, QueryTriggerInteraction.Ignore))
-                if (!h.transform.IsChildOf(target)) return true;
+                if (!h.transform.IsChildOf(target)
+                    && !(throughPeople && h.collider.GetComponentInParent<Health>() != null)) return true;
             return false;
         }
 
-        void Explode(Vector3 at, Health exclude)
+        /// <summary>
+        /// Fire III: a blast around where it struck. Everyone in reach but the one it hit directly takes
+        /// half the hit -- the caster too, if they are that close: point-blank fire costs. Whoever has a wall,
+        /// a barrier or their own dome between them and it is shielded, by the same rule as from a splash or
+        /// a quake (until 23 Dec it went through all three: 14 to a mage inside a dome, whole).
+        /// <paramref name="outward"/> points away from the surface struck.
+        /// </summary>
+        void Explode(Vector3 at, Health exclude, Vector3 outward)
         {
             if (fxEntry != null && fxEntry.special != null)
             {
@@ -821,11 +826,14 @@ namespace MageCast.Gestures
 
             if (!authoritative) return;
             float reach = SpellTiers.ExplosionRadius * sizeScale;
+            Vector3 origin = at + outward.normalized * 0.25f;
             var done = new System.Collections.Generic.HashSet<Health>();
             foreach (Collider c in Physics.OverlapSphere(at, reach, ~0, QueryTriggerInteraction.Ignore))
             {
                 Health h = c.GetComponentInParent<Health>();
                 if (h == null || h == exclude || h.IsDead || !done.Add(h)) continue;
+                float d;
+                if (!Exposed(origin, h.transform, c, out d, true)) continue;      // the one it struck is no cover for the next
                 h.TakeDamage(damage * SpellTiers.ExplosionShare, attacker, Cause);
             }
         }
@@ -892,7 +900,7 @@ namespace MageCast.Gestures
 
             if (spell != null && spell.wallBurstRadius > 0f)
                 WallBurst(at, normal, spell.wallBurstRadius * sizeScale);
-            if (IsFire && tier >= 3) Explode(at, null);
+            if (IsFire && tier >= 3) Explode(at, null, normal);
             if (IsEarth) Quake(at + normal * 0.3f, null);
             Splash(at, normal);
 
@@ -1347,7 +1355,7 @@ namespace MageCast.Gestures
                 return true;
             }
 
-            if (IsFire && tier >= 3) Explode(at, null);
+            if (IsFire && tier >= 3) Explode(at, null, Vector3.up);
 
             // water, from tier II: a water patch where it lands -- nothing standing in it, but it carries lightning
             if (watery && tier >= 2)
