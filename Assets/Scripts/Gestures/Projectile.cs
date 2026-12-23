@@ -1418,7 +1418,9 @@ namespace MageCast.Gestures
 
         /// <summary>
         /// Blows everyone near the wall away from it. Aimed at whoever is leaning on cover: the spell
-        /// does not have to find them, it has to find the cover.
+        /// does not have to find them, it has to find the cover. Only on the side it struck: whoever is
+        /// behind the wall is behind a wall (until 23 Dec they were dragged into the back of it, and the slam
+        /// did 12 -- damage, through stone, from the one spell that does none).
         /// </summary>
         void WallBurst(Vector3 at, Vector3 normal, float reach)
         {
@@ -1434,6 +1436,8 @@ namespace MageCast.Gestures
 
                 if (!authoritative) continue;      // a watcher's copy only shows the burst
                 if (MageCast.Teams.Spares(owner, m)) continue;
+                float gap;
+                if (!Exposed(at + normal * 0.25f, m.transform, c, out gap)) continue;
 
                 // full force at the wall, fading to nothing at the edge
                 float falloff = 1f - Mathf.Clamp01(Vector3.Distance(m.transform.position, at) / reach);
