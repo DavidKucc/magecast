@@ -448,6 +448,7 @@ namespace MageCast
             velocity = Vector3.zero;
             external = Vector3.zero;
             tossed = false;
+            walking = false;
             IsClimbing = false;
             Stamina = 1f;
             Winded = false;
@@ -471,7 +472,10 @@ namespace MageCast
             // switched off while dead, and a disabled controller must not be asked to move
             if (!cc.enabled) return;
 
-            IsGrounded = cc.isGrounded;
+            bool feetDown = cc.isGrounded;
+            if (!feetDown && walking && velocity.y <= 0f && external.y < 1f) feetDown = FloorNear();
+            IsGrounded = feetDown;
+            walking = feetDown;
             if (IsGrounded) lastGroundedTime = Time.time;
             bool hands = IsBot || !GameInput.Blocked;
             if (!IsBot && hands && Input.GetButtonDown("Jump")) lastJumpPressedTime = Time.time;
@@ -528,7 +532,9 @@ namespace MageCast
                 Vector3 flat = Steer(new Vector3(velocity.x, 0f, velocity.z), wanted);
                 velocity.x = flat.x;
                 velocity.z = flat.z;
-                if (velocity.y < 0f) velocity.y = -2f;   // keep it pinned down so isGrounded stays honest
+                // Keep it pinned down so isGrounded stays honest -- and going down a slope or a stair, down as
+                // fast as the ground falls away (up to the 50 degrees it can walk), or it runs off into the air.
+                if (velocity.y < 0f) velocity.y = cc.isGrounded ? -2f : -Mathf.Max(2f, flat.magnitude * 1.2f);
             }
             else
             {
@@ -575,6 +581,24 @@ namespace MageCast
             // exponential bleed-off, framerate independent
             external *= Mathf.Exp(-externalDamping * Time.deltaTime);
             if (external.sqrMagnitude < 0.01f) external = Vector3.zero;
+        }
+
+        /// <summary>Was on its feet last frame -- walked off whatever it stood on, as opposed to jumped or thrown.</summary>
+        bool walking;
+
+        /// <summary>
+        /// The floor within a step's height under a body that has just walked off it: the next stair, or the rest
+        /// of a ramp falling away faster than the feet were pushed down. Without this, running down any slope
+        /// was a string of little falls: in the air 66 % of the way down 20 degrees and 91 % down 30, and in
+        /// the air there is no turning and no stopping (measured, 23 Dec).
+        /// </summary>
+        bool FloorNear()
+        {
+            float r = cc.radius * 0.9f;
+            foreach (RaycastHit h in Physics.SphereCastAll(transform.position + Vector3.up * (r + 0.1f), r, Vector3.down,
+                                                           0.1f + cc.stepOffset + cc.skinWidth, ~0, QueryTriggerInteraction.Ignore))
+                if (h.distance > 0f && h.normal.y > 0.6f && Solid(h.collider)) return true;
+            return false;
         }
 
         /// <summary>
