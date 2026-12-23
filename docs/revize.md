@@ -193,6 +193,9 @@ Po změnách z části Rozhodnuto:
   pod mostem na Ruins; měřidlo tam tlačilo do pilíře a směrem od něj se odejde normálně.
 - Skákání do schodů ve sprintu hne obrazem až o 0,14 m za snímek; to je skok sám (tělo 0,13 m), nevyhlazuje se.
 - Konzole Unity po všech auditech: 0 chyb.
+- Webový build 23. 12. 12:21 (na webu od 12:28, server ve stejné verzi): trénink na Ruins, všech 6 run malých (55 px)
+  i velkých (230 px) dalo tier III a stejné kouzlo; Find a game; soukromá místnost s 2 boty a druhým připojeným hráčem,
+  oba sesílali bez chyby v konzoli.
 
 Před nimi:
 
