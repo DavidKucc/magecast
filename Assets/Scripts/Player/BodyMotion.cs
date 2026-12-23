@@ -898,21 +898,23 @@ namespace MageCast
                 float far = falling * ReachTime + 0.1f;
                 if (Below(root, far, out over, out n)) want = Mathf.Clamp01(1.15f - over / Mathf.Max(0.05f, falling * ReachTime));
             }
+            bool begins = reaching <= 0f;
             reaching = want > reaching ? Mathf.MoveTowards(reaching, want, dt / 0.1f) : Mathf.MoveTowards(reaching, want, dt / 0.15f);
             if (reaching <= 0f) return;
             float k = Mathf.SmoothStep(0f, 1f, reaching);
-            // on the run it is the leading foot that takes the ground, and the other follows
-            bool run = going.magnitude > 1.5f;
-            float lead = Vector3.Dot(legs[0].At - legs[1].At, going) >= 0f ? 0f : 1f;
+            // On the run it is the leading foot that takes the ground, and the other follows. Which one that is stays as
+            // it was when they began to reach: turning about in the air, they changed places in one frame.
+            if (begins) lead = going.magnitude < 1.5f ? -1 : Vector3.Dot(legs[0].At - legs[1].At, going) >= 0f ? 0 : 1;
             for (int i = 0; i < 2; i++)
             {
                 Leg l = legs[i];
-                float share = run && i != lead ? 0.35f * k : k;
+                float share = lead >= 0 && i != lead ? 0.35f * k : k;
                 l.High = Mathf.Lerp(l.High, Mathf.Min(l.High, 0f), share);
             }
         }
         const float ReachTime = 0.2f;
         float reaching;
+        int lead = -1;                                   // the foot that takes the ground first, -1 is both
 
         bool Below(Vector3 from, float far, out float over, out Vector3 normal)
         {

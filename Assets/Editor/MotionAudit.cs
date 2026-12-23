@@ -795,6 +795,45 @@ namespace MageCast.EditorTools
                 trial("dropped from " + N1(k) + " m, still", () => { Clear(); film.Clear(); Put(0f, 0f, 0f, k); Go(0.05f); }, 1.8f);
             }
             trial("ran off a 1.2 m block", () => { Clear(); film.Clear(); Box(0f, 0.6f, 0f, 4f, 1.2f, 8f); Put(0f, 0f, 0f, 1.25f); Step(10); Press(0, 1); Step(30); Go(0.1f); }, 1.4f);
+            Turning();
+        }
+
+        /// <summary>
+        /// Off a high block at a run, turning about in the air and going on the same way: do the legs change places on
+        /// the way down. Those of a bot that turned to its enemy did, by 28 cm in a frame (23 Dec 2026).
+        /// </summary>
+        static void Turning()
+        {
+            foreach (float turn in new[] { 540f, -540f })
+            {
+                float snap = 0f; string where = "";
+                for (int k = 0; k < 8; k++)
+                {
+                    Clear(); film.Clear();
+                    Box(0f, 1.2f, 0f, 4f, 2.4f, 8f);
+                    Put(0f, 1f, 0f, 2.45f); Step(10);
+                    Press(0, 1); Step(12 + k * 3);
+                    float yaw = 0f;
+                    for (int i = 0; i < 80; i++)
+                    {
+                        if (!motor.IsGrounded) yaw += turn * Dt;
+                        Look(yaw);
+                        Vector3 way = Quaternion.Euler(0f, -me.transform.eulerAngles.y, 0f) * Vector3.forward;
+                        Press(way.x, way.z);
+                        Go(Dt);
+                    }
+                    Press(0, 0); Go(0.3f);
+                    float worst = 0f;
+                    for (int s = 0; s < 2; s++)
+                    {
+                        int at; float v = Snap(LF + s, 0, film.Count, out at);
+                        worst = Mathf.Max(worst, v);
+                        if (v > snap) { snap = v; where = (s == 0 ? "left" : "right") + ", run " + k + " frame " + at + (film[at].Grounded ? ", on the ground" : ", in the air"); }
+                    }
+                    if (worst > 18f) Snaps(0, film.Count);
+                }
+                Say("off a 2.4 m block, turning " + turn + " deg/s, 8 runs", "a foot snaps by " + N1(snap) + " cm at most (" + where + ")");
+            }
         }
 
         static void Walls()
