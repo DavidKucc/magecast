@@ -17,7 +17,8 @@ namespace MageCast.Gestures
     ///   light.   damage       + jumps to the nearest other target, + the patch under whoever it hit
     ///                           into the floor: a shock patch
     ///   air      shove        + updraft patch; blows fire away     + air bomb in a patch: pulls in
-    ///                           as a wave, blows people over ice
+    ///                           as a wave, blows people over ice;    an ice wall slides further and
+    ///                           sends an ice wall sliding            freezes whoever it hits
     ///   barrier  wall         bigger, tougher wall                 dome around you, your spells pass
     ///
     /// Every air hit interrupts drawing, at every tier.
@@ -107,6 +108,58 @@ namespace MageCast.Gestures
         public const float BombLift = 6.5f;              // m/s up; with the motor's gravity, ~0.6 s in the air
         /// <summary>From the air landing in the patch to the bang: the time to get out of reach.</summary>
         public const float BombDelay = 0.4f;
+
+        // Air into an ice wall (from tier II): the wall is not shattered where it stands but sent sliding
+        // down the wind, and whoever is in its way is hit by the ice -- air's damage comes from what it
+        // moves, as with a wall slam. The hit grows with how far the wall has come: none at all in the
+        // first metre, the full one from RamFullAfter on. So whoever is right behind their own wall is
+        // shoved out of cover and slowed, not punished for having built it (14 Nov, David: "or nobody
+        // will make a wall"); the full hit is for somebody the wall had room to run at.
+        /// <summary>How far the wall slides, by the air's tier (index 1-3). Tier I only breaks it, as any spell does.</summary>
+        public static readonly float[] RamReach = { 0f, 0f, 5f, 8f };
+        public const float RamSpeed = 10f;            // m/s
+        public const float RamDamage = 20f;           // at full run
+        public const float RamNoDamageWithin = 1f;    // m slid
+        public const float RamFullAfter = 5f;         // m slid
+        public const float RamPush = 9f;              // m/s, down the wind with a little lift
+        public const float RamSlow = 0.5f;            // the ice's slow, for RamSlowSeconds; an air III freezes instead (FreezeSeconds)
+        public const float RamSlowSeconds = 1.2f;
+
+        /// <summary>The share of RamDamage a wall deals after sliding <paramref name="slid"/> metres.</summary>
+        public static float RamShare(float slid)
+        {
+            float share = (slid - RamNoDamageWithin) / (RamFullAfter - RamNoDamageWithin);
+            return share < 0f ? 0f : share > 1f ? 1f : share;
+        }
+
+        // Vortex: air aimed at the floor close in front of you (the ice wall's reach) does not fly but
+        // stands there as a spinning column for a moment. It stops nothing and nobody; a fire, ice or air
+        // shot that flies into it is carried round and thrown out another way -- always the same way
+        // round, by an angle the tier decides, and from then on it is the vortex's caster's shot. At III
+        // it goes back to where it was thrown from. Lightning is too fast for it and a lobbed stone too
+        // heavy. Its caster's shots are turned like anybody's: nobody shoots through their own vortex.
+        public const float VortexRadius = 1.5f;
+        public const float VortexHeight = 3.5f;
+        /// <summary>By tier (index 1-3): how long it spins, and how far round it turns a shot (180: back where it came from).</summary>
+        public static readonly float[] VortexSeconds = { 0f, 1.2f, 1.6f, 2f };
+        public static readonly float[] VortexTurn = { 0f, 60f, 120f, 180f };
+        /// <summary>How tight the turn is, m: a shot swings round inside the column, not out of it.</summary>
+        public const float VortexTurnRadius = 0.6f;
+        /// <summary>A fire that went through a vortex comes out fanned: this much bigger, this much harder.</summary>
+        public const float FannedSize = 1.3f;
+        public const float FannedDamage = 1.2f;
+
+        // Leap: air aimed at the floor under your own feet (closer than LeapReach) throws you instead of
+        // flying. Standing still, straight up; moving, lower and further the way you were going. The
+        // arc is a jump's -- steered only a little, and a ledge at the top of it can be grabbed.
+        public const float LeapReach = 1.6f;
+        /// <summary>Slower than this (m/s) counts as standing: the leap goes straight up.</summary>
+        public const float LeapMoving = 1.2f;
+        /// <summary>By tier (index 1-3). Standing: up-speed against the motor's 22 m/s^2 -- 2.6 m, 4 m, 4 m.</summary>
+        public static readonly float[] LeapUp = { 0f, 10.7f, 13.3f, 13.3f };
+        /// <summary>Moving: up 2 m, 2.4 m, 2.4 m and along at LeapAlong -- about 5, 7 and 9 m over the ground.</summary>
+        public static readonly float[] LeapRunUp = { 0f, 9.4f, 10.3f, 10.3f };
+        public static readonly float[] LeapAlong = { 0f, 6.5f, 8.5f, 11f };
 
         // ice wall: ice aimed at the floor this close in front of you (from your feet) rises as a wall of
         // ice instead of flying -- cover that one hit shatters, gone in a few seconds anyway. See IceWall.

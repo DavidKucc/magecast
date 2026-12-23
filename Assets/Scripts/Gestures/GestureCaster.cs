@@ -675,9 +675,16 @@ namespace MageCast.Gestures
             Vector3 from;
             Vector3 aim = ResolveAim(out from);
             Vector3 spot;
+            bool leap;
             // ice aimed at the floor close in front of you comes up as a wall instead of flying; fire lays a line
             if (Placed(spell) && WallSpot(aimPoint, aimNormal, aimCollider, out spot))
                 CastWall(spell, spot, heldPrecision, heldQuality);
+            // air there stands as a vortex, and under your own feet it throws you
+            else if (spell == air && AirSpot(aimPoint, aimNormal, aimCollider, out spot, out leap))
+            {
+                if (leap) CastLeap(spell, heldPrecision, heldQuality);
+                else CastWall(spell, spot, heldPrecision, heldQuality, CastData.Vortex);
+            }
             else if (spell == earth)
             {
                 // thrown up and over, to come down on what the crosshair is on
@@ -1293,6 +1300,30 @@ namespace MageCast.Gestures
             float sizeScale = data.SizeScale;
             Vector3 direction = data.Direction;
 
+            if (data.Form == CastData.Vortex)
+            {
+                // hands up, as for a wall, and the wind stands where it was put -- for as long as the server's
+                // clock says, so a copy that arrives late is that far through its time already
+                if (anim != null) anim.PlaySend(true, data.LeftHand);
+                float late = Networked && data.SentAt > 0.0
+                           ? Mathf.Clamp((float)(Unity.Netcode.NetworkManager.Singleton.ServerTime.Time - data.SentAt), 0f, 1f) : 0f;
+                Vortex.Spawn(data.Target, SpellTiers.Of(quality), spell.colour,
+                             Networked ? net.AttackerId : Combat.Health.NoAttacker, transform, late);
+                return;
+            }
+
+            if (data.Form == CastData.Leap)
+            {
+                // The body is thrown by its own machine (CastLeap); what everyone gets is the gust at the feet.
+                if (anim != null) anim.PlaySend(false, data.LeftHand);
+                SpellFx.Entry gust = SpellFx.For(spell);
+                Vector3 feet = data.Target + Vector3.up * 0.15f;
+                if (gust != null && gust.impact != null)
+                    SpellFx.Play(gust.impact, feet, Quaternion.LookRotation(Vector3.up), gust.impactScale * 1.2f);
+                else Projectile.FlashAt(feet, spell.colour, 1.6f, 1.8f);
+                return;
+            }
+
             if (data.Form == CastData.Wall)
             {
                 ulong by = Networked ? net.AttackerId : Combat.Health.NoAttacker;
@@ -1473,6 +1504,84 @@ namespace MageCast.Gestures
         bool Placed(Spell spell) { return spell == ice || spell == fire; }
 
         /// <summary>
+        /// What air aimed at <paramref name="point"/> does instead of flying. On the floor under your own
+        /// feet -- closer than SpellTiers.LeapReach, about level with them, and with something to push off
+        /// -- it is a leap. On the floor further out, as far as an ice wall reaches (the same rule,
+        /// WallSpot), a vortex standing at <paramref name="spot"/>. False: it flies, as air always did.
+        /// </summary>
+        bool AirSpot(Vector3 point, Vector3 normal, Collider surface, out Vector3 spot, out bool leap)
+        {
+            leap = false;
+            spot = point;
+            if (surface == null || normal.y <= Projectile.FloorNormal) return false;
+
+            Vector3 feet = transform.position;
+            Vector3 flat = point - feet;
+            flat.y = 0f;
+            if (flat.magnitude < SpellTiers.LeapReach && Mathf.Abs(point.y - feet.y) <= 1f)
+            {
+                if (surface.GetComponentInParent<Combat.Health>() != null || surface.GetComponentInParent<PlayerMotor>() != null
+                    || surface.GetComponentInParent<CastShield>() != null || surface.GetComponentInParent<IceWall>() != null)
+                    return false;
+                // in the air there is nothing to push off: the air goes down as a shot
+                if (motor == null || !motor.HasFooting || motor.IsClimbing) return false;
+                leap = true;
+                spot = feet;
+                return true;
+            }
+            return WallSpot(point, normal, surface, out spot);
+        }
+
+        /// <summary>
+        /// While holding air: what it would do if sent now -- CastData.Vortex (and where it would stand),
+        /// CastData.Leap, or CastData.Thrown. For the word on the card and the ring on the floor.
+        /// </summary>
+        public byte AirPreview(out Vector3 spot)
+        {
+            spot = Vector3.zero;
+            if (!holding || heldSpell != air || cam == null) return CastData.Thrown;
+            RaycastHit hit;
+            if (!CastShield.AimRay(cam.AimOrigin, cam.AimDirection, 200f, transform, out hit)) return CastData.Thrown;
+            bool leap;
+            if (!AirSpot(hit.point, hit.normal, hit.collider, out spot, out leap)) return CastData.Thrown;
+            return leap ? CastData.Leap : CastData.Vortex;
+        }
+
+        /// <summary>
+        /// The owner's side of a leap. The body is this machine's to move, so it is thrown here and now:
+        /// the way the keys are asking to go, lower and further -- or, with none held, straight up. Everyone
+        /// else is sent the cast for the gust at the feet.
+        /// </summary>
+        void CastLeap(Spell spell, float precision, CastQuality quality)
+        {
+            int tier = SpellTiers.Of(quality);
+            Vector3 feet = transform.position;
+            Vector3 way = motor.Wish;
+            if (way.sqrMagnitude < 0.04f && motor.Run.magnitude >= SpellTiers.LeapMoving) way = motor.Run;
+            way.y = 0f;
+            bool moving = way.sqrMagnitude >= 0.04f;
+            Vector3 along = moving ? way.normalized * SpellTiers.LeapAlong[tier] : Vector3.zero;
+            motor.Leap(along, moving ? SpellTiers.LeapRunUp[tier] : SpellTiers.LeapUp[tier]);
+
+            CastData data = new CastData
+            {
+                Spell = IndexOf(spell),
+                Quality = (byte)quality,
+                Precision = precision,
+                SizeScale = 1f,
+                Muzzle = Muzzle(),
+                Direction = moving ? way.normalized : transform.forward,
+                Feet = feet,
+                SentAt = Networked ? Unity.Netcode.NetworkManager.Singleton.ServerTime.Time : 0.0,
+                LeftHand = LeftHanded,
+                Form = CastData.Leap,
+                Target = feet
+            };
+            if (Networked) net.RequestCast(data);
+            else SpawnCast(data, true);
+        }
+
+        /// <summary>
         /// While holding ice or fire: where it would take shape on the floor if sent now -- a wall of ice, a
         /// line of fire -- with the size of what it covers on the ground, for the outline the marker draws
         /// and the word by its name, so it is never a surprise. False if it would fly.
@@ -1506,8 +1615,11 @@ namespace MageCast.Gestures
             return true;
         }
 
-        /// <summary>The owner's side of an ice wall: where it stands, packed up like any other cast.</summary>
-        void CastWall(Spell spell, Vector3 spot, float precision, CastQuality quality)
+        /// <summary>
+        /// The owner's side of a spell that stands on the floor instead of flying -- an ice wall, a fire
+        /// line, a vortex (<paramref name="form"/>): where it stands, packed up like any other cast.
+        /// </summary>
+        void CastWall(Spell spell, Vector3 spot, float precision, CastQuality quality, byte form = CastData.Wall)
         {
             Vector3 flat = spot - transform.position;
             flat.y = 0f;
@@ -1522,7 +1634,7 @@ namespace MageCast.Gestures
                 Feet = transform.position,
                 SentAt = Networked ? Unity.Netcode.NetworkManager.Singleton.ServerTime.Time : 0.0,
                 LeftHand = LeftHanded,
-                Form = CastData.Wall,
+                Form = form,
                 Target = spot
             };
             if (Networked) net.RequestCast(data);
@@ -1774,6 +1886,13 @@ namespace MageCast.Gestures
             else sx = Chip(sx, sy, wait.ToString("0.0") + " s", new Color(0.75f, 0.78f, 0.85f));
             if (!ready && sendQueued) sx = Chip(sx, sy, "QUEUED", MenuArt.Gold);
             if (placed) sx = Chip(sx, sy, heldSpell == fire ? "LINE" : "WALL", MenuArt.Gold);
+            else if (heldSpell == air)
+            {
+                Vector3 airAt;
+                byte airForm = AirPreview(out airAt);
+                if (airForm == CastData.Vortex) sx = Chip(sx, sy, "VORTEX", MenuArt.Gold);
+                else if (airForm == CastData.Leap) sx = Chip(sx, sy, "LEAP", MenuArt.Gold);
+            }
 
             // a tier III runs down to II, along the bottom of the card
             if (tier >= 3)

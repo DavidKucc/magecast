@@ -87,6 +87,23 @@ namespace MageCast.Gestures
         }
 
         /// <summary>
+        /// Air aimed at the floor close by does not fly: in front of you it stands as a vortex -- the ring
+        /// is its reach, what flies in over it is turned -- and under your own feet it throws you, a small
+        /// ring round them. In every game, like the footprint: it is about what YOUR spell will do.
+        /// </summary>
+        bool AirMark()
+        {
+            if (caster == null) return false;
+            Vector3 spot;
+            byte form = caster.AirPreview(out spot);
+            if (form == CastData.Thrown) return false;
+            Color c = caster.HeldSpell != null ? caster.HeldSpell.colour : Color.white;
+            DrawRing(ring, spot, Vector3.up, form == CastData.Vortex ? SpellTiers.VortexRadius : 0.7f,
+                     new Color(c.r, c.g, c.b, 0.9f));
+            return true;
+        }
+
+        /// <summary>
         /// The rectangle <paramref name="length"/> across the aim by <paramref name="depth"/> along it,
         /// centred on <paramref name="spot"/>, each point dropped onto the map (through people and spells,
         /// the way the wall and the line find their floor) and lifted a hair so it does not z-fight.
@@ -144,6 +161,7 @@ namespace MageCast.Gestures
             footprint.enabled = false;
 
             if (Footprint()) return;
+            if (AirMark()) return;
 
             // A training aid only. Against a person it would be the game telling you where a bounce
             // lands and how far a burst reaches -- reading that off the geometry is part of the skill.

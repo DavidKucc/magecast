@@ -161,6 +161,64 @@ namespace MageCast.Gestures
         float assisted;
         int assistFor = -1;          // -1 not yet known, 0 a bot's (or nobody's) shot, 1 a person's
 
+        // ---- turned by a vortex (see Vortex): once in a shot's life, and from then on it belongs to
+        // whoever cast the vortex. It swings round inside the column rather than kinking at its rim.
+        bool bent;
+        float bendTotal, bendDone;   // degrees
+        Vector3 bendFrom;            // the velocity it flew in with
+        bool bendHome;               // a tier III vortex: out towards where it was thrown from
+        Vector3 thrownFrom;
+
+        /// <summary>What a vortex turns: fire, ice (water too) and air. Lightning is too fast, a lobbed stone too heavy.</summary>
+        bool Bendable { get { return spell != null && gravity == 0f && !IsLightning && (IsFire || IsIce || watery || IsAir); } }
+
+        /// <summary>Whether a vortex has turned this shot.</summary>
+        public bool Turned { get { return bent; } }
+
+        void Caught(Vortex vortex)
+        {
+            bent = true;
+            bendFrom = velocity;
+            bendTotal = vortex.Turn;
+            bendDone = 0f;
+            bendHome = vortex.Tier >= 3;
+
+            // Whoever threw it has lost it: it is the vortex's caster's shot now -- their kill, their team
+            // spared, and nothing keeps it from coming back at the hand it left. Where it goes from here is
+            // geometry alone; the aim assist does not touch it again.
+            Tally(ShotOutcome.Barrier);
+            if (vortex.Owner != null) owner = vortex.Owner;
+            attacker = vortex.OwnerId;
+            assistFor = 0;
+
+            // fire is fed by the wind: bigger, and it hits harder
+            if (IsFire)
+            {
+                damage *= SpellTiers.FannedDamage;
+                radius *= SpellTiers.FannedSize;
+                sizeScale *= SpellTiers.FannedSize;
+                transform.localScale = Vector3.one * (radius * 2f);
+            }
+            vortex.ShowCatch(transform.position);
+        }
+
+        /// <summary>This step's share of the swing round: the heading turns, and what it had of up or down turns over with it.</summary>
+        void Bend(float dt)
+        {
+            float speed = bendFrom.magnitude;
+            float rate = speed / SpellTiers.VortexTurnRadius * Mathf.Rad2Deg;
+            bendDone = Mathf.Min(bendTotal, bendDone + rate * dt);
+            Vector3 flat = Quaternion.AngleAxis(bendDone, Vector3.up) * new Vector3(bendFrom.x, 0f, bendFrom.z);
+            velocity = flat + Vector3.up * (bendFrom.y * Mathf.Cos(bendDone * Mathf.Deg2Rad));
+
+            if (bendDone >= bendTotal && bendHome)
+            {
+                // straight back at the spot it left from; whoever threw it is hit only if they are still there
+                Vector3 back = thrownFrom - transform.position;
+                if (back.sqrMagnitude > 1f) velocity = back.normalized * speed;
+            }
+        }
+
         public static Projectile Spawn(Vector3 origin, Vector3 direction, float speed, float radius,
                                        float lifetime, Color colour, Transform owner, float power = 1f,
                                        float gravity = 0f, float areaRadius = 0f, float areaLifetime = 0f,
@@ -197,6 +255,7 @@ namespace MageCast.Gestures
             p.bouncesLeft = spell != null ? spell.wallBounces : 0;
             p.authoritative = authoritative;
             p.attacker = attacker;
+            p.thrownFrom = origin;
             Live.Add(p);
 
             // The real effect, where the spell has one: the sphere stays as the thing that collides and
@@ -261,7 +320,19 @@ namespace MageCast.Gestures
             if (SpellZone.DraftAt(transform.position) != null)
                 velocity += Vector3.up * (DraftLift * dt);
 
+            // caught by a vortex earlier: still swinging round
+            if (bent && bendDone < bendTotal) Bend(dt);
+
             Vector3 step = velocity * dt;
+
+            // Into a vortex: this step goes only as far as where it meets the column. It is caught there
+            // (below, if nothing stopped it on the way) and flies the rest of the step the new way. Worked
+            // out on the whole step, not where the shot happens to be each frame -- a stutter that carries
+            // a shot eight metres in one go must not carry it straight through.
+            float toVortex = 1f;
+            Vortex vortex = !bent && Bendable && step.sqrMagnitude > 1e-8f
+                          ? Vortex.Entered(transform.position, transform.position + step, out toVortex) : null;
+            if (vortex != null) step *= toVortex;
 
             // Ice through a line of fire comes out the other side as water. Anybody's ice through anybody's
             // line -- every machine's copy flies the same path through the same line, so all of them turn.
@@ -388,7 +459,14 @@ namespace MageCast.Gestures
                 if (gravity != 0f) transform.forward = heading;
             }
 
-            remaining -= dt;
+            if (vortex != null)
+            {
+                Caught(vortex);
+                remaining -= dt * toVortex;
+                float rest = dt * (1f - toVortex);
+                if (rest > 1e-4f && remaining > 0f) { Step(rest); return; }
+            }
+            else remaining -= dt;
             if (remaining <= 0f) End();
         }
 
@@ -466,13 +544,18 @@ namespace MageCast.Gestures
 
             // An ice wall: the first spell to hit it shatters it, and stops there. The server's copy breaks
             // it for everyone; a fire leaves its meltwater behind. Everybody else's copy only stops.
+            // Air from tier II does not break it but sends it sliding the way the wind blew (IceWall.Blown).
             IceWall iceWall = struck != null ? struck.GetComponentInParent<IceWall>() : null;
             if (iceWall != null)
             {
                 Tally(ShotOutcome.Barrier);
                 Flash(at, 1.1f, 2.2f);
                 if (authoritative)
-                    iceWall.Hit(IsFire, owner != null ? owner.GetComponent<PlayerNet>() : null, attacker);
+                {
+                    PlayerNet by = owner != null ? owner.GetComponent<PlayerNet>() : null;
+                    if (IsAir && tier >= 2) iceWall.Blown(velocity, tier, by, attacker, owner);
+                    else iceWall.Hit(IsFire, by, attacker);
+                }
                 if (IsEarth) Quake(at - heading * 0.3f, null);
                 End();
                 return true;

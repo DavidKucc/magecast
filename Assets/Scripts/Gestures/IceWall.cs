@@ -24,6 +24,12 @@ namespace MageCast.Gestures
     /// What is solid: an invisible box the wall's width and height (no gaps between the spikes to shoot
     /// through), and every spike in its own shape on top -- the needles of a tier III stand above the box,
     /// and a shot at the ice you see must stop on it. Any of it struck is the wall struck.
+    ///
+    /// Air (from tier II) does not break it where it stands: the wall is sent sliding down the wind, a
+    /// ram, and breaks where it stops -- at the map, at a drop, or at the end of its run (SpellTiers.Ram*).
+    /// Whoever is in its way is shoved along and slowed, and hit the harder the further the wall had
+    /// come: nothing from a wall that has only just set off. While it slides it is no longer cover --
+    /// shots go through it.
     /// </summary>
     public class IceWall : MonoBehaviour
     {
@@ -51,6 +57,21 @@ namespace MageCast.Gestures
 
         /// <summary>For measuring: walls raised and walls shattered on this machine since the start.</summary>
         public static int Made, Shattered;
+
+        // sent sliding by air (see Blown)
+        bool ramming;
+        Vector3 ramHeading;
+        float ramReach, ramSlid, ramNextPuff;
+        int ramTier;
+        ulong ramBy = Health.NoAttacker;
+        Transform ramCaster;
+        readonly HashSet<Transform> ramHit = new HashSet<Transform>();
+
+        /// <summary>For measuring: walls sent sliding, and what the last one that hit somebody dealt them (before Health.DamageScale).</summary>
+        public static int Rammed;
+        public static float LastRamDamage, LastRamSlid;
+
+        public bool Sliding { get { return ramming; } }
 
         public float Width { get { return width; } }
         public float Height { get { return height; } }
@@ -288,6 +309,125 @@ namespace MageCast.Gestures
             }
         }
 
+        // ---------------------------------------------------------------- sent sliding
+
+        /// <summary>
+        /// Server (or offline): air of tier II or III has hit it. It sets off down the <paramref name="wind"/>
+        /// for everyone; only this copy hits anybody on the way.
+        /// </summary>
+        public void Blown(Vector3 wind, int airTier, PlayerNet by, ulong attacker, Transform caster)
+        {
+            if (!authoritative || broken || ramming) return;
+            airTier = Mathf.Clamp(airTier, 1, 3);
+            if (SpellTiers.RamReach[airTier] <= 0f) { Hit(false, by, attacker); return; }
+
+            Vector3 centre = transform.position;
+            Vector3 heading = new Vector3(wind.x, 0f, wind.z);
+            heading = heading.sqrMagnitude > 0.0001f ? heading.normalized : transform.forward;
+            StartRam(heading, airTier, attacker, caster);
+
+            PlayerNet teller = by != null && by.IsSpawned ? by : PlayerNet.Find(owner);
+            if (teller != null && teller.IsSpawned) teller.BroadcastIceWallRam(centre, heading, airTier);
+        }
+
+        /// <summary>Every machine: the wall lets go of the floor and slides. It is cover no longer.</summary>
+        public void StartRam(Vector3 heading, int airTier, ulong attacker, Transform caster)
+        {
+            if (broken || ramming) return;
+            ramming = true;
+            ramHeading = heading;
+            ramTier = Mathf.Clamp(airTier, 1, 3);
+            ramReach = SpellTiers.RamReach[ramTier];
+            ramBy = attacker;
+            ramCaster = caster;
+            ramSlid = 0f;
+            ramNextPuff = 0.6f;
+            Rammed++;
+            foreach (Collider c in GetComponentsInChildren<Collider>()) c.enabled = false;
+            if (fx != null && fx.wallRaiseSound != null) SpellFx.OneShot(fx.wallRaiseSound, transform.position + Vector3.up, 0.8f);
+        }
+
+        void RamStep()
+        {
+            float step = Mathf.Min(SpellTiers.RamSpeed * Time.deltaTime, ramReach - ramSlid);
+
+            // The map in the way ends it there: a slab at chest height, a little narrower than the wall, so
+            // a kerb or the next stair passes under it and a pillar it only brushes does not stop it. What it
+            // was already standing against when it set off (distance 0) is not in its way.
+            Vector3 half = new Vector3(Mathf.Max(0.2f, width * 0.5f - 0.15f), 0.45f, SpellTiers.IceWallThickness * 0.5f);
+            foreach (RaycastHit h in Physics.BoxCastAll(transform.position + Vector3.up, half, ramHeading, transform.rotation,
+                                                        step + 0.05f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Collider c = h.collider;
+                if (h.distance <= 0f || h.normal.y > 0.5f || c.transform.IsChildOf(transform)) continue;
+                if (c.GetComponentInParent<Health>() != null || c.GetComponentInParent<PlayerMotor>() != null) continue;
+                Shatter();
+                return;
+            }
+
+            // along the floor: up a step or a ramp, down a kerb -- and over an edge it breaks
+            Vector3 next = transform.position + ramHeading * step;
+            RaycastHit floor;
+            if (!FireLine.Ground(next + Vector3.up * 1.2f, 3.2f, out floor)
+                || floor.point.y - next.y > 0.7f || next.y - floor.point.y > 1.5f)
+            {
+                Shatter();
+                return;
+            }
+            next.y = floor.point.y;
+            transform.position = next;
+            ramSlid += step;
+
+            if (ramSlid >= ramNextPuff)
+            {
+                ramNextPuff += 1.1f;
+                Projectile.FlashAt(transform.position + Vector3.up * 0.25f, IceColour, Mathf.Min(width, 1.6f), 1.5f);
+            }
+
+            if (authoritative) RamHits();
+            if (ramSlid >= ramReach - 0.001f) Shatter();
+        }
+
+        /// <summary>
+        /// Whoever the wall has reached, once each: shoved down the wind, slowed as by ice -- frozen by an
+        /// air III -- and hit by as much of the ram as the wall's run so far has earned (where that is
+        /// something, a wall behind them is a slam as well, the air's caster's). Not the air's caster, nor
+        /// their side.
+        /// </summary>
+        void RamHits()
+        {
+            Vector3 centre = transform.position + Vector3.up * (height * 0.5f);
+            Vector3 half = new Vector3(width * 0.5f, height * 0.5f, SpellTiers.IceWallThickness * 0.5f + 0.25f);
+            foreach (Collider c in Physics.OverlapBox(centre, half, transform.rotation, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Health hp = c.GetComponentInParent<Health>();
+                PlayerMotor motor = c.GetComponentInParent<PlayerMotor>();
+                if (hp == null && motor == null) continue;
+                Transform root = motor != null ? motor.transform : hp.transform;
+                if (!ramHit.Add(root)) continue;
+                if (hp != null && hp.IsDead) continue;
+                if (ramCaster != null && (root == ramCaster || root.IsChildOf(ramCaster))) continue;
+                if (MageCast.Teams.Spares(ramBy, c) || MageCast.Teams.Spares(ramCaster, c)) continue;
+
+                float dealt = SpellTiers.RamDamage * SpellTiers.RamShare(ramSlid);
+                LastRamDamage = dealt;
+                LastRamSlid = ramSlid;
+                if (hp != null && dealt > 0f) hp.TakeDamage(dealt, ramBy, DamageCause.Ice);
+                if (motor == null) continue;
+
+                if (ramTier >= 3)
+                {
+                    motor.ApplySlow(0f, SpellTiers.FreezeSeconds);
+                    WorldPopups.Word(root, "FROZEN", IceColour);
+                }
+                else motor.ApplySlow(SpellTiers.RamSlow, SpellTiers.RamSlowSeconds);
+                // A wall behind them is a slam only where the ram itself hurts: in its first metre it puts
+                // whoever was behind the wall out of cover and does nothing more to them, wall at their back or not.
+                motor.AddImpulse((ramHeading + Vector3.up * 0.3f).normalized * SpellTiers.RamPush,
+                                 dealt > 0f ? ramBy : Health.NoAttacker);
+            }
+        }
+
         /// <summary>Flies apart into shards of itself, with the ice burst and its crack. On every machine.</summary>
         public void Shatter()
         {
@@ -366,7 +506,13 @@ namespace MageCast.Gestures
         void Update()
         {
             age += Time.deltaTime;
-            remaining -= Time.deltaTime;
+            if (ramming)
+            {
+                // sliding: it does not melt on the way, it breaks at the end of it
+                RamStep();
+                if (broken) return;
+            }
+            else remaining -= Time.deltaTime;
             if (remaining <= 0f) { Destroy(gameObject); return; }
 
             // Up out of the floor, overshooting a touch and settling; at the end, back down into it. Moved,

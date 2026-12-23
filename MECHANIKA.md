@@ -103,9 +103,12 @@ Tier mění, **co kouzlo dělá**, ne jen kolik ubere — poškození samo se s 
 | **oheň** | zásah, rychlejší let, splash | + hoření na zasaženém (3/s na 2 s), plocha, odraz od zdi | + výbuch: všichni do 2,5 m kromě zasaženého dostanou polovinu zásahu (i autor), bariéru opotřebí 1,5× |
 | **led** | zásah se zpomalením, rychlejší let, splash | + kluzká plocha | + zamrznutí na 0,6 s: nehýbe se ani neskočí, kreslit může |
 | **blesk** | zásah, rychlejší let | + přeskočí na nejbližší jiný cíl do 6 m za polovinu; do země nechá **elektrickou plochu** (2,2 m, 4 s, nebere životy: kdo v ní stojí, nemůže kreslit a kouzlo v ruce mu každou sekundu spadne o tier) | + elektrická plocha se objeví přímo pod zasaženým |
-| **vzduch** | odhoz, rychlejší let; **náraz do zdi** po odhozu (do ~2 m od ní) = 8 dmg a 0,4 s na místě | + updraft plocha (vlastní tě vyhodí až na 4 m: střecha, most); do ohně **ohnivá vlna** (oheň zmizí a 8 m po větru se převalí stěna plamenů, zapálí a odhodí každého v cestě, zastaví ji zeď); na ledu rozklouže lidi | + v jakékoli ploše **vzduchová bomba**: všechny v ploše a do 1,5 m od ní jednou hodí do jejího středu (i autora) — **po 0,4 s**, aby se dalo uhnout |
+| **vzduch** | odhoz, rychlejší let; **náraz do zdi** po odhozu (do ~2 m od ní) = 8 dmg a 0,4 s na místě | + updraft plocha (vlastní tě vyhodí až na 4 m: střecha, most); do ohně **ohnivá vlna** (oheň zmizí a 8 m po větru se převalí stěna plamenů, zapálí a odhodí každého v cestě, zastaví ji zeď); na ledu rozklouže lidi; ledovou stěnu **rozjede po větru** (5 m, beran) | + v jakékoli ploše **vzduchová bomba**: všechny v ploše a do 1,5 m od ní jednou hodí do jejího středu (i autora) — **po 0,4 s**, aby se dalo uhnout; ledová stěna ujede 8 m a zmrazí |
 | **země** | kámen s **otřesem** (2 m: až 55 % zásahu, vyhodí kousek do vzduchu, i autora) | + **kamenná ohrada** po okraji otřesu (6 s, jen na zemi): nedá se projít, jen přeskočit, zastaví nízké střely; do ohně **magma**, do vody **bahno**, led a elektrickou plochu rozbije | + větší otřes (2,8 m), **srazí** každého v něm na 0,5 s a **přeruší kreslení**; přímý zásah postaví ohradu **kolem zasaženého** |
 | **bariéra** | stěna (8 s) | větší stěna (1,35× šířka), víc výdrže | **kopule** kolem tebe na 6 s, chodí s tebou, tvoje kouzla propouští, cizí zastaví |
+
+Vzduch má od 14. 11. navíc dvě podoby podle toho, kam míříš, na každém tieru: na zem před sebe **vír**
+(stáčí střely), pod vlastní nohy **skok** — viz oddíly Vír a Vzdušný skok.
 
 - **Tier I je rychlá střela**: letí rychleji (oheň 34, led 24, blesk 52, vzduch 38 m/s), ale nezanechá
   žádnou plochu, odraz ani kombinaci (voda, ohnivá vlna...). Oheň a led tieru I mají **splash**: když
@@ -262,6 +265,8 @@ Ostatní kombinace — vždy jedno kouzlo leží, druhé do něj přiletí:
 | voda | blesk | nabije se jako led |
 | oheň | vzduch | **ohnivá vlna**: plocha zmizí a 8 m po větru se převalí stěna plamenů — zapálí a odhodí každého v cestě, zastaví ji zeď |
 | led | vzduch | kdo stojí na ledu, **odletí po něm** ve směru větru, až za jeho kraj |
+| ledová stěna | vzduch | **beran**: stěna se rozjede po větru (II 5 m, III 8 m) a smete, kdo jí stojí v cestě — viz Ledová stěna |
+| vír | oheň, led, vzduch | střela se **stočí** jinam a patří tomu, kdo vír postavil — viz Vír |
 | oheň | země | **magma**: pálí 1,6× víc a 7 s |
 | voda | země | **bahno**: chůze na 45 %, 8 s |
 | led, elektrická plocha | země | rozbije je (uzemní) a postaví kolem nich **ohradu** |
@@ -393,6 +398,21 @@ aby stěna nikdy nebyla nechtěná.
 - **oheň do ní:** roztaví ji a zůstane po ní **voda** (vede blesk) — oheň do ledu jako všude jinde; voda
   leží **oválem podél stěny** (na každém konci o 0,3 m delším než stěna, 0,9 m na každou stranu od ní),
 - **boti** ji stavějí, když je někdo ostřeluje a jsou zranění (2,6 m před sebou, směrem k útočníkovi).
+- **vzduch do ní (od 14. 11.): beran.** Vzduch tieru I ji jen rozbije jako každé kouzlo. Od tieru II ji
+  nerozbije, ale **pošle ji po větru** (směr letu vzduchu, 10 m/s): tier II **5 m**, tier III **8 m**. Zastaví
+  ji mapa (zeď, sloup, bariéra), hrana (pád přes 1,5 m) nebo konec dráhy a tam se roztříští. Kdo jí stojí
+  v cestě, toho jednou **odhodí** po větru (9 m/s; náraz do zdi je slam toho, kdo vzduch poslal — ale jen
+  tam, kde beran sám ubírá, tedy ne v prvním metru jízdy) a
+  **zpomalí** jako led (50 % na 1,2 s; tier III místo toho **zmrazí** na 0,6 s). **Ubere podle toho, jak
+  daleko dojela:** do 1 m nic, pak lineárně až plných **20** (po násobku 30) od 5 m. Kdo stojí hned za
+  vlastní stěnou, je vyhozen z krytu, ale nezraněn — jinak by stěnu nikdo nestavěl (David, 14. 11.).
+  Rozjetá stěna už není kryt (střely jí proletí). Platí pro kteroukoli stěnu, vlastní i cizí; vzduch
+  dál sám neubírá, ubírá led. Nepřerušuje kreslení a nesráží tier v ruce. Tým toho, kdo foukl, je ušetřen.
+
+  *Změřeno (figurína, stěna 3 m před sesilatelem):* 1,2 m a 2 m za stěnou 0; 3 m 4,5; 4 m 9,5; 5 m 14,6;
+  6 m 19,6; tier III v 8 m 20, v 9,5 m už nedosáhne. *Na botovi:* 1,5 m za stěnou 0 poškození, odnesen
+  2,4 m, zpomalen 1,2 s; ve 4 m 10,5; tier III v 6 m 20 a zmrazen. Tier II dosáhne na člověka nejdál
+  asi 5,9 m za stěnou.
 
 **Co je pevné:** neviditelný kvádr šířky a výšky stěny (mezi hroty se nedá prostřelit) a navíc **každý
 hrot ve svém vlastním tvaru** — hroty vykloněné dopředu, do stran nebo jehly tieru III nad kvádr. Střela
@@ -424,6 +444,55 @@ plameny sahají zhruba do výšky ramen. Kousek, který by stál ve zdi, se vyne
 Tools/Arena/Assign Fire Line Effects (prefab v Assets/Vefects/_MageCast/FireLine, mimo repozitář); bez
 balíků jednoduché plameny nad pásem uhlíků. Hořící člověk má plameny po celou dobu hoření (efekt z
 anime balíku je jen krátký záblesk, tady hoří ve smyčce).
+
+## Vír (od 14. 11., na zkoušku)
+
+**Vzduch zamířený na zem blízko před sebe nevyletí, ale postaví tam vír** — vzdušná obdoba stěny a čáry.
+Spouštěč je stejný (zem do 4,5 m od nohou, ne blíž než 1,6 m; kamera skloněná zhruba 20–45°), u drženého
+vzduchu svítí **„VORTEX“** a na zemi leží kruh jeho dosahu, ve všech hrách.
+
+- **nikoho a nic nezastaví.** Sloup o poloměru **1,5 m** a výšce 3,5 m; lidi jím projdou,
+- **střelu, která do něj vletí, stočí** — oheň, led (i vodu) a vzduch. Vždy **doprava** (vír se točí po
+  směru hodin při pohledu shora), o úhel podle tieru: **I 60°, II 120°, III zpátky na místo, odkud střela
+  vyletěla.** Žádná náhoda: kam střela půjde, je geometrie (odkud přiletěla + úhel tieru),
+- **stočená střela patří tomu, kdo vír postavil:** jeho kill, jeho tým ušetřen, a původního střelce už
+  trefit může. Asistent míření ji dál neohýbá,
+- **oheň z víru vyletí rozfoukaný:** o 30 % větší a o 20 % silnější,
+- **trvá jen chvíli:** I 1,2 s, II 1,6 s, III 2,0 s. Stojí vzduch (cooldown 2,5 s) i útočné GCD,
+- **co ho obejde:** **blesk** proletí (je moc rychlý), **kámen** do něj spadne shora, plochy na zemi
+  fungují dál, a dá se obejít ze strany (kryje jen to, co letí přes kruh),
+- **stáčí i tvoje vlastní střely** — zpoza víru se nestřílí,
+- **žádná střela se nestočí dvakrát** (ani druhým vírem),
+- **jeden na hráče**, nový zruší starý. Boti ho zatím nestavějí.
+
+Vír stojí na každém počítači od času odeslání podle hodin serveru, takže střely chytá všude stejné;
+střela se chytá na celé dráze kroku (zadrhnutý snímek ji neprotáhne skrz).
+
+*Změřeno (střelec 6,5 m před vírem, cíl 2,6 m za ním):* bez víru oheň cíl trefil; s vírem I/II se oheň
+stočil o 60°/120° a cíl nedostal nic; s vírem III se vrátil na místo výstřelu a střelce zasáhl
+(41 místo 36, rozfoukaný). Led a vzduch o 120°. Blesk a kámen prošly a trefily.
+
+Vzhled je vlastní (žádný balík víry nemá): průsvitné pásy větru stoupající trychtýřem, kruh dosahu na
+zemi, unášený prach; zvuk vzduchové plochy z balíku, potichu.
+
+**Otevřené:** vzdušná plocha (updraft) pořád odklání střely nahoru. Návrh je nechat odklánění jen víru
+a ploše jen vyhazování lidí — rozhodne David, až vír vyzkouší.
+
+## Vzdušný skok (od 14. 11., na zkoušku)
+
+**Vzduch zamířený na zem pod vlastní nohy (blíž než 1,6 m, kamera skloněná 50° a víc) tě odpálí.** U
+drženého vzduchu svítí **„LEAP“** a kolem nohou je kroužek. Musíš stát na zemi (ve vzduchu letí vzduch
+dolů jako střela, jako dřív).
+
+- **ve stoje (žádná klávesa směru): rovně nahoru** — tier I 2,6 m, tier II a III **4 m** (střecha, most),
+- **se směrem na klávesách: nižším a delším obloukem tím směrem** — I 2,0 m vysoko a 4,8 m daleko,
+  II 2,4 m a 7,0 m, III 2,4 m a 9,4 m (změřeno). Jde to i do strany a dozadu,
+- **je to skok, ne hod:** ve vzduchu se dá trochu řídit jako každý skok a nahoře se dá chytit hrany,
+- **cena:** cooldown vzduchu a útočné GCD, a letíš po čitelné dráze — tam tě najde blesk,
+- tělo hýbe vlastní počítač hráče hned při odeslání (žádné čekání na síť), ostatní vidí poryv u nohou.
+  Boti neskáčou.
+
+**Otevřené:** vlastní vzdušná plocha tě pořád vyhodí na 4 m. Jestli ji skok nahradí, rozhodne David.
 
 ## Voda a mokrý (WET)
 

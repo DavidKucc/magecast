@@ -62,11 +62,21 @@ namespace MageCast
                 III = "+ elektrická plocha se objeví přímo pod zasaženým" },
             new SpellInfo { Rune = GestureTemplates.Ehwaz, Name = "AIR", Czech = "Ehwaz (pohyb) - vzduch",
                 Colour = new Color(0.8f, 0.95f, 0.9f),
-                Basics = "Žádné poškození, nikdy. Odhodí a vždycky přeruší kreslení.",
+                Basics = "Žádné poškození, nikdy. Odhodí a vždycky přeruší kreslení. " +
+                         "Zamířený na zem do " + SpellTiers.IceWallReach + " m před sebe (svítí VORTEX a kruh na zemi) nevyletí, ale postaví vír na " +
+                         SpellTiers.VortexSeconds[1] + " / " + SpellTiers.VortexSeconds[2] + " / " + SpellTiers.VortexSeconds[3] + " s (tier I / II / III): " +
+                         "oheň, led a vzduch, které do něj vletí, stočí doprava o " + SpellTiers.VortexTurn[1] + "° / " + SpellTiers.VortexTurn[2] +
+                         "° / zpátky tam, odkud přiletěly. Stočená střela patří tomu, kdo vír postavil; oheň z něj vyletí větší. " +
+                         "Blesk a kámen projdou, stáčí i tvoje vlastní střely a žádnou dvakrát. " +
+                         "Zamířený pod vlastní nohy (svítí LEAP) tě odpálí: ve stoje rovnou nahoru (až 4 m), se směrem na klávesách nižším a delším obloukem tím směrem " +
+                         "(asi 5 / 7 / 9 m).",
                 I = "odhoz, rychlejší let; kdo po odhozu narazí do zdi (do ~2 m od ní), dostane " + Dmg(SpellTiers.SlamDamage) + " a na " + SpellTiers.SlamStagger + " s se zastaví",
                 II = "+ updraft plocha (vyhodí toho, kdo na ni vstoupí, tebe až na 4 m - na střechu nebo most - a odkloní střely nahoru); do ohně: sfoukne ho jako ohnivou vlnu, " +
-                     "která se 8 m převalí ve směru větru, zapálí a odhodí každého v cestě; na ledu rozklouže lidi",
-                III = "+ dopadne-li do jakékoli plochy: vzduchová bomba - všechny v ní a do " + SpellTiers.BombReachBeyondPatch + " m od ní hodí do jejího středu (i tebe), po " + SpellTiers.BombDelay + " s" },
+                     "která se 8 m převalí ve směru větru, zapálí a odhodí každého v cestě; na ledu rozklouže lidi; " +
+                     "do ledové stěny: nerozbije ji, ale pošle ji " + SpellTiers.RamReach[2] + " m po větru - koho smete, toho odhodí a zpomalí, a ubere mu tím víc, čím dál stěna dojela " +
+                     "(do " + SpellTiers.RamNoDamageWithin + " m nic, od " + SpellTiers.RamFullAfter + " m plných " + Dmg(SpellTiers.RamDamage) + ")",
+                III = "+ dopadne-li do jakékoli plochy: vzduchová bomba - všechny v ní a do " + SpellTiers.BombReachBeyondPatch + " m od ní hodí do jejího středu (i tebe), po " + SpellTiers.BombDelay + " s; " +
+                      "ledová stěna ujede " + SpellTiers.RamReach[3] + " m a koho smete, toho na " + SpellTiers.FreezeSeconds + " s zmrazí" },
             new SpellInfo { Rune = GestureTemplates.Thurisaz, Name = "EARTH", Czech = "Thurisaz (trn) - země",
                 Colour = new Color(0.85f, 0.62f, 0.38f),
                 Basics = Dmg(20f) + " poškození. Hozený vysokým obloukem přes krytí: dopadne tam, kam míříš (na 10 m asi za sekundu). " +
@@ -159,6 +169,8 @@ namespace MageCast
             "blesk do ledu nebo vody - zasáhne všechny, kdo na ní stojí\n" +
             "vzduch II do ohně - ohnivá vlna,  vzduch II na led - rozklouže lidi\n" +
             "vzduch III do plochy - vzduchová bomba\n" +
+            "vzduch II do ledové stěny - stěna se rozjede po větru a smete, kdo jí stojí v cestě\n" +
+            "oheň, led nebo vzduch do víru - stočí se jinam a patří tomu, kdo vír postavil\n" +
             "Updraft odkloní střely, které jím letí, nahoru.";
 
         static GUIStyle cardHeading, badge;

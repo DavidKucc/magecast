@@ -189,6 +189,19 @@ namespace MageCast
         /// <summary>Up is positive, in m/s -- for the animator to tell a hop from a drop off a roof.</summary>
         public float VerticalSpeed { get { return velocity.y; } }
 
+        /// <summary>
+        /// Where the keys (or the bot) are asking to go, in the world, at the pace they would get: zero when
+        /// nothing is held. What a leap takes its direction from -- the run itself lags the keys by a
+        /// third of a second, and a leap has to go where it was meant.
+        /// </summary>
+        public Vector3 Wish { get; private set; }
+
+        /// <summary>The run itself over the ground, in the world, without what is shoving the body from outside.</summary>
+        public Vector3 Run { get { return new Vector3(velocity.x, 0f, velocity.z); } }
+
+        /// <summary>Feet on something, or only just off it (the jump's own grace): there is a floor to push off.</summary>
+        public bool HasFooting { get { return IsGrounded || Time.time - lastGroundedTime <= coyoteTime; } }
+
         /// <summary>Ground speed in metres per second, for the animator's blend tree to read.</summary>
         public float PlanarSpeed
         {
@@ -390,6 +403,29 @@ namespace MageCast
         bool tossed;
 
         /// <summary>
+        /// Thrown by your own air (the leap): up at <paramref name="upSpeed"/>, and over the ground at
+        /// <paramref name="along"/> in place of the run -- zero: straight up, the run kept. A jump's arc and
+        /// not a throw's: it can be steered the little any jump can, and a ledge at the top of it can be
+        /// grabbed. Only on the machine that moves this body.
+        /// </summary>
+        public void Leap(Vector3 along, float upSpeed)
+        {
+            if (!IsLocallyControlled || IsClimbing) return;
+            if (along.sqrMagnitude > 0.01f)
+            {
+                velocity.x = along.x;
+                velocity.z = along.z;
+            }
+            if (velocity.y < upSpeed) velocity.y = upSpeed;
+            lastGroundedTime = -999f;       // no jump stacked on top of it
+            lastJumpPressedTime = -999f;
+            Leaps++;
+        }
+
+        /// <summary>For measuring: leaps taken on this machine.</summary>
+        public static int Leaps;
+
+        /// <summary>
         /// Puts the body somewhere else outright -- a respawn. The controller has to be off while the
         /// transform moves, or it snaps straight back to where it was on its next Move.
         /// </summary>
@@ -478,6 +514,7 @@ namespace MageCast
 
             Vector3 wanted = basis * shaped * ((sprinting ? runSpeed : jogSpeed) * paceOverAnimation
                                                * SpeedMultiplier * CurrentSlow);
+            Wish = wanted;
 
             // a throw ends when it comes down, not in the frame it leaves the ground
             if (tossed && IsGrounded && velocity.y <= 0f) tossed = false;

@@ -30,16 +30,20 @@ namespace MageCast.Gestures
         /// <summary>Thrown with the left hand (camera over the left shoulder), for the mirrored animation.</summary>
         public bool LeftHand;
 
-        /// <summary>What the spell takes form as: <see cref="Thrown"/>, or <see cref="Wall"/> (ice at your feet).</summary>
+        /// <summary>
+        /// What the spell takes form as: <see cref="Thrown"/>; <see cref="Wall"/> (ice or fire at the floor in
+        /// front of you: a wall, a line); for air, <see cref="Vortex"/> (at the floor in front of you) or
+        /// <see cref="Leap"/> (at the floor under your feet).
+        /// </summary>
         public byte Form;
 
-        /// <summary>For a wall: the spot on the floor it stands on.</summary>
+        /// <summary>For a wall, a line or a vortex: the spot on the floor it stands on. For a leap: where the feet were.</summary>
         public Vector3 Target;
 
         /// <summary>How fast it leaves, when the caster chose (a lobbed earth: the throw that lands it on the aim). 0: the spell's own.</summary>
         public float Speed;
 
-        public const byte Thrown = 0, Wall = 1;
+        public const byte Thrown = 0, Wall = 1, Vortex = 2, Leap = 3;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {

@@ -422,6 +422,24 @@ namespace MageCast
             if (wall != null) wall.Shatter();
         }
 
+        /// <summary>
+        /// Server: this player's air sent the ice wall standing at <paramref name="centre"/> sliding. Everyone
+        /// runs their own copy of the slide to look at; only the server's hits anybody.
+        /// </summary>
+        public void BroadcastIceWallRam(Vector3 centre, Vector3 heading, int airTier)
+        {
+            if (!IsServer) return;
+            IceWallRamClientRpc(centre, heading, (byte)airTier);
+        }
+
+        [ClientRpc]
+        void IceWallRamClientRpc(Vector3 centre, Vector3 heading, byte airTier)
+        {
+            if (IsServer) return;
+            IceWall wall = IceWall.Find(centre);
+            if (wall != null) wall.StartRam(heading, airTier, AttackerId, transform);
+        }
+
         /// <summary>Server: this player's barrier took a hit; this much of it is left.</summary>
         public void BroadcastBarrierWear(float fraction)
         {
