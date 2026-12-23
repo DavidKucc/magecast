@@ -52,7 +52,7 @@ namespace MageCast.EditorTools
             public Vector3 Root;
             public Vector3[] P = new Vector3[10];
             public float HipYaw, Yaw, Speed, Ankle;      // Ankle: between shin and foot, the sharper of the two, degrees
-            public bool Grounded;
+            public bool Grounded, Stale;                    // Stale: nobody saw it, it was in the middle of a hitch
             public string State;
         }
         static readonly List<Frame> film = new List<Frame>();
@@ -71,11 +71,12 @@ namespace MageCast.EditorTools
         /// Starts it and returns at once. <paramref name="group"/>: comma-separated parts, or null for all. At 30 frames
         /// a second a snap is worth four times as many centimetres as at 60, for the same movement.
         /// </summary>
-        public static void Start(string group, int fps = 60)
+        public static void Start(string group, int fps = 60, bool hitches = false)
         {
             if (!EditorApplication.isPlaying || PlayerNet.Local == null) { Debug.LogWarning("[Motion] enter play mode with a player in an arena first"); return; }
             if (Running) { Debug.LogWarning("[Motion] already running"); return; }
             Dt = 1f / fps;
+            rough = hitches; roughAt = owed = 0;
             report.Length = close.Length = 0;
             reportFile = ReportPath;
             File.WriteAllText(reportFile, "running\n");
@@ -255,8 +256,25 @@ namespace MageCast.EditorTools
 
         static void Step(int frames) { for (int i = 0; i < frames; i++) One(); }
 
+        /// <summary>
+        /// A sixtieth of a second: one frame of it, or -- rough -- four, with 50 ms in one piece every 0.4 s, the way a
+        /// quick machine that hitches runs. What moves by the frame and not by the time shows only there.
+        /// </summary>
+        static bool rough, stale;
+        static int roughAt, owed;
+
         static void One()
         {
+            stale = false;
+            if (rough)
+            {
+                if (++roughAt % 24 < 2) { owed++; stale = true; return; }
+                int parts = owed > 0 ? 1 : 4;
+                Time.captureDeltaTime = Time.fixedDeltaTime = Dt * (owed + 1) / parts;     // stepped, the editor goes by the second
+                owed = 0;
+                for (int i = 0; i < parts; i++) EditorApplication.Step();
+                return;
+            }
             EditorApplication.Step();
             if (seen) TellGhost();
         }
@@ -270,9 +288,26 @@ namespace MageCast.EditorTools
                 One();
                 Frame f = judged ? Look(ghost.transform, ghostFigure, !ghost.ShownInAir) : Look(me.transform, figure, motor.IsGrounded);
                 f.Ankle = Mathf.Min(AnkleOf(true), AnkleOf(false));
+                f.Stale = stale;
                 film.Add(f);
+                if (!stale) FillIn();
                 if (seen && !judged) FilmGhost();
                 if (camera != null) Shoot();
+            }
+        }
+
+        /// <summary>What nobody saw, between the frames before and after a hitch: straight across.</summary>
+        static void FillIn()
+        {
+            int to = film.Count - 1, from = to - 1;
+            while (from >= 0 && film[from].Stale) from--;
+            for (int i = from + 1; i < to; i++)
+            {
+                if (from < 0) continue;
+                float k = (i - from) / (float)(to - from);
+                film[i].Root = Vector3.Lerp(film[from].Root, film[to].Root, k);
+                for (int b = 0; b < film[i].P.Length; b++) film[i].P[b] = Vector3.Lerp(film[from].P[b], film[to].P[b], k);
+                film[i].Stale = false;
             }
         }
 
