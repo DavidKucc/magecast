@@ -591,7 +591,9 @@ namespace MageCast.Gestures
             if (remaining <= 0f) { Destroy(gameObject); return; }
 
             if (Time.time < nextTick) return;
-            nextTick = Time.time + TickInterval;
+            // On the beat, not a frame late every time: counted from the last tick's own time, or a patch did a
+            // twentieth less at 30 frames a second than at 60. After a hitch it starts the beat again.
+            nextTick = nextTick > 0f && Time.time - nextTick < TickInterval ? nextTick + TickInterval : Time.time + TickInterval;
             if (effect == GroundEffect.Shock && chargedSince.Count > 0 && charged.Count < chargedSince.Count)
             {
                 var gone = new List<PlayerMotor>();

@@ -58,15 +58,19 @@ namespace MageCast.Gestures
 
         void Update()
         {
+            // Every tick due by now, the one that falls on the very end included, and only then the end: the last
+            // one used to be lost to it, and two seconds of burning paid out a second and three quarters.
+            float due = Mathf.Min(Time.time, until) + 1e-3f;
+            while (authoritative && health != null && !health.IsDead && nextTick <= due)
+            {
+                nextTick += Tick;
+                health.TakeDamage(perSecond * Tick, attacker, DamageCause.Burn);
+            }
             if (health == null || health.IsDead || Time.time >= until)
             {
                 SpellFx.Release(flames);
                 Destroy(this);
-                return;
             }
-            if (!authoritative || Time.time < nextTick) return;
-            nextTick += Tick;
-            health.TakeDamage(perSecond * Tick, attacker, DamageCause.Burn);
         }
 
         void OnDestroy()
