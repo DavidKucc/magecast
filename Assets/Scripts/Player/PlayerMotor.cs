@@ -556,8 +556,13 @@ namespace MageCast
                 lastJumpPressedTime = -999f;
             }
 
+            // Moved by the middle of this frame's fall, not by its end: moved by the end, a jump came out lower
+            // the longer the frame -- 1.29 m of the 1.35 at 60 a second, 1.16 at 20, too low for a 1.2 m block.
+            float before = velocity.y;
             velocity.y += gravity * Time.deltaTime;
-            CheckSlam(cc.Move((velocity + external) * Time.deltaTime));
+            Vector3 step = velocity + external;
+            step.y = (before + velocity.y) * 0.5f + external.y;
+            CheckSlam(cc.Move(step * Time.deltaTime));
 
             // exponential bleed-off, framerate independent
             external *= Mathf.Exp(-externalDamping * Time.deltaTime);
