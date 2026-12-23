@@ -411,7 +411,8 @@ namespace MageCast.Gestures
             z.owner = owner;
             z.reach = reach;
             z.heights = shape.Heights;
-            z.fx = ZoneFx.Play(SpellFx.ForZone(effect), go.transform.position, radius, lifetime, reach);
+            z.fx = ZoneFx.Play(SpellFx.ForZone(effect), go.transform.position, radius, lifetime, reach,
+                                  effect == GroundEffect.Burn || effect == GroundEffect.Magma);
             // Under a real effect the plain outline would only wash it out; it stays for the flash.
             z.outline = renderer;
             if (z.fx != null) renderer.enabled = false;
@@ -609,7 +610,7 @@ namespace MageCast.Gestures
                 {
                     case GroundEffect.Burn:
                     case GroundEffect.Magma:
-                        if (authoritative && t.Health != null)
+                        if (authoritative && t.Health != null && !CastShield.Shelters(transform.position, t.Root.position))
                             t.Health.TakeDamage(strength * TickInterval, attacker, effect == GroundEffect.Magma ? DamageCause.Magma : DamageCause.Burn);
                         break;
 

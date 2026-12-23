@@ -306,6 +306,7 @@ namespace MageCast.Gestures
                 if (flames[i] != null)
                     foreach (ParticleSystem ps in flames[i].GetComponentsInChildren<ParticleSystem>(true)) ps.Play(false);
             }
+            Smother();
             if (glow != null)
             {
                 // a fire's light: never quite still, and dying with it
@@ -336,6 +337,25 @@ namespace MageCast.Gestures
             BurnWhoeverIsIn();
         }
 
+        /// <summary>No flames where a barrier shelters the floor from them: nobody burns there, and it has to look so.</summary>
+        void Smother()
+        {
+            if (!CastShield.AnyStanding && !smothered) return;
+            smothered = false;
+            foreach (GameObject f in flames)
+            {
+                if (f == null) continue;
+                bool out_ = CastShield.Shelters(transform.position, f.transform.position);
+                smothered |= out_;
+                foreach (ParticleSystem ps in f.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    var emission = ps.emission;
+                    if (emission.enabled == out_) emission.enabled = !out_;
+                }
+            }
+        }
+        bool smothered;
+
         /// <summary>
         /// Whoever is standing in the flames catches fire -- as a tier II hit sets you burning -- and again
         /// every SpellTiers.FireLineReburn seconds while they stay. A wet body only steams (see Burning).
@@ -354,6 +374,7 @@ namespace MageCast.Gestures
                 float above = local.y - GroundAt(local.x);
                 if (above < -0.6f || above > 1.4f) continue;           // over it in a jump, or on a ledge below
                 if (MageCast.Teams.Spares(attacker, h)) continue;
+                if (CastShield.Shelters(transform.position, h.transform.position)) continue;
 
                 float last;
                 if (burntAt.TryGetValue(h, out last) && Time.time - last < SpellTiers.FireLineReburn) continue;

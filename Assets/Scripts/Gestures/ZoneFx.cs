@@ -31,6 +31,7 @@ namespace MageCast.Gestures
         float[] reach;
         float radius;
         bool cut;
+        bool burns;                 // fire: put out wherever a barrier shelters the floor from it (CastShield.Shelters)
         float lifetime;
         float age;
         bool fading;
@@ -43,7 +44,7 @@ namespace MageCast.Gestures
         readonly List<Mesh> meshes = new List<Mesh>();
         static ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[256];
 
-        public static ZoneFx Play(SpellFx.Entry e, Vector3 at, float radius, float lifetime, float[] reach)
+        public static ZoneFx Play(SpellFx.Entry e, Vector3 at, float radius, float lifetime, float[] reach, bool burns = false)
         {
             if (e == null || e.zone == null) return null;
 
@@ -57,6 +58,7 @@ namespace MageCast.Gestures
             fx.reach = reach;
             fx.radius = radius;
             fx.lifetime = lifetime;
+            fx.burns = burns;
             foreach (float r in reach) if (r < radius - 0.02f) { fx.cut = true; break; }
 
             // Everything stopped first: timings can only be changed on a system that is not running, and
@@ -159,7 +161,7 @@ namespace MageCast.Gestures
             // Anything spread across the area rather than rising from the centre is checked as it is born.
             bool flat = renderer.renderMode == ParticleSystemRenderMode.HorizontalBillboard
                      || renderer.renderMode == ParticleSystemRenderMode.None;
-            if (cut && spread && !flat) trimmed.Add(ps);
+            if ((cut || burns) && spread && !flat) trimmed.Add(ps);
         }
 
         /// <summary>Widest a floor glow may be, in patch radii (2 = exactly the patch; a glow is soft at its rim).</summary>
@@ -328,7 +330,8 @@ namespace MageCast.Gestures
 
         void LateUpdate()
         {
-            if (!cut) return;
+            bool sheltered = burns && CastShield.AnyStanding;
+            if (!cut && !sheltered) return;
             foreach (ParticleSystem ps in trimmed)
             {
                 if (ps == null || ps.particleCount == 0) continue;
@@ -339,7 +342,11 @@ namespace MageCast.Gestures
                 for (int i = 0; i < count; i++)
                 {
                     Vector3 world = local ? ps.transform.TransformPoint(buffer[i].position) : buffer[i].position;
-                    if (OverTheEdge(world)) { buffer[i].remainingLifetime = 0f; changed = true; }
+                    if (OverTheEdge(world) || (sheltered && CastShield.Shelters(centre, new Vector3(world.x, centre.y, world.z))))
+                    {
+                        buffer[i].remainingLifetime = 0f;
+                        changed = true;
+                    }
                 }
                 if (changed) ps.SetParticles(buffer, count);
             }

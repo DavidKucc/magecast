@@ -347,6 +347,36 @@ namespace MageCast.Gestures
             return found;
         }
 
+        /// <summary>
+        /// Whether a barrier keeps the fire on the floor round <paramref name="centre"/> from burning whoever stands
+        /// at <paramref name="feet"/>: a wall that stands between the two, or a dome they are inside of. Fire that
+        /// was burning before the barrier came up stops there too (David, 23 Dec; until then it burned on under it).
+        /// </summary>
+        public static bool Shelters(Vector3 centre, Vector3 feet)
+        {
+            foreach (CastShield s in byOwner.Values)
+            {
+                if (s == null) continue;
+                if (s.isDome)
+                {
+                    if ((feet - s.transform.position).magnitude < s.transform.localScale.x * 0.5f) return true;
+                    continue;
+                }
+                // in the wall's own frame it is a box one across: does the way cross its middle, and within it?
+                Vector3 a = s.transform.InverseTransformPoint(centre + Vector3.up * Knee);
+                Vector3 b = s.transform.InverseTransformPoint(feet + Vector3.up * Knee);
+                if (a.z * b.z >= 0f) continue;
+                Vector3 through = Vector3.Lerp(a, b, a.z / (a.z - b.z));
+                if (Mathf.Abs(through.x) <= 0.5f && Mathf.Abs(through.y) <= 0.5f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Any barrier standing at all -- so nothing asks <see cref="Shelters"/> about every flame for nothing.</summary>
+        public static bool AnyStanding { get { return byOwner.Count > 0; } }
+
+        const float Knee = 0.5f;
+
         /// <summary>The current barrier of a player on this machine, or null.</summary>
         public static CastShield Of(ulong owner)
         {
