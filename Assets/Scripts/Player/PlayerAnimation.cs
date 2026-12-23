@@ -39,13 +39,13 @@ namespace MageCast
         static readonly int DirZHash = Animator.StringToHash("DirZ");
         static readonly int AirborneHash = Animator.StringToHash("Airborne");
         static readonly int JumpBackHash = Animator.StringToHash("JumpBack");
-        static readonly int HoldHash = Animator.StringToHash("Hold");
+        static readonly int FellHash = Animator.StringToHash("Fell");
         static readonly int JumpRunHash = Animator.StringToHash("JumpRun");
         static readonly int ClimbHash = Animator.StringToHash("Climb");
         static readonly int ClimbSpeedHash = Animator.StringToHash("ClimbSpeed");
         static readonly int ClimbStateHash = Animator.StringToHash("Climb");
         static readonly int FallSpeedHash = Animator.StringToHash("FallSpeed");
-        bool hasClimb, hasFallSpeed;
+        bool hasClimb, hasFallSpeed, hasFell;
 
         // --- the climb clip ("Braced Hang To Crouch"), measured with the animator builder's root curve ---
         //
@@ -62,6 +62,8 @@ namespace MageCast
         /// <summary>A hanging body's centre of mass is this far above its feet.</summary>
         const float HangFeetBelow = 1.1f;
         const float ClipLength = 1.13f;
+        /// <summary>How high over the feet of the capsule a body in the air has its centre of mass.</summary>
+        const float JumpingHips = 0.95f;
 
         bool shownClimb;
         Vector3 climbBase;
@@ -78,11 +80,6 @@ namespace MageCast
         /// <summary>Moving forward at least this hard at take-off plays the running jump (a jog is 1).</summary>
         const float RunningJumpEffort = 0.5f;
 
-        /// <summary>How fast the legs change between the jog and the spell-in-hand walk, per second.</summary>
-        const float HoldBlendSpeed = 5f;
-
-        Gestures.GestureCaster caster;
-        float shownHold;
 
         static readonly int DeadHash = Animator.StringToHash("Dead");
         static readonly int DeathDirHash = Animator.StringToHash("DeathDir");
@@ -106,8 +103,34 @@ namespace MageCast
         bool hasLastPosition;
         bool drawing;
         float sendUntil = -99f;
-        float shownSpeed;
+        float shownSpeed, shownSpeedV, castWeightV;
         Vector2 shownDir = Vector2.up;
+        bool backing;
+
+        /// <summary>The effort at which the legs are all in the slow jog and none in the idle (the builder's too).</summary>
+        public const float Trot = 0.62f;
+
+        /// <summary>
+        /// How much of the slow jog there is in the legs below that. Ahead of the speed: half idle and half jog is a
+        /// shuffle of half-length steps at half the rate, and the feet slid under every start and stop.
+        /// </summary>
+        public static float ShareOfTrot(float effort)
+        {
+            float k = Mathf.Clamp01(effort / Trot);
+            return 1f - (1f - k) * (1f - k);
+        }
+
+        // ---- for BodyMotion, which stands the figure on the ground after the animator has posed it
+        /// <summary>The effort shown (1 = a full jog that way, more = a sprint).</summary>
+        public float Effort { get { return shownSpeed; } }
+        /// <summary>The way the legs are animated for, in the body's own space.</summary>
+        public Vector2 ClipWay { get; private set; }
+        /// <summary>How far the legs have to be turned from there to go where the body goes, degrees to the right.</summary>
+        public float LegsTurn { get; private set; }
+        /// <summary>Goes up whenever the legs change over to another clip at once, for the pose to be carried over it.</summary>
+        public int Cuts { get; private set; }
+        public bool Airborne { get { return !wasGrounded; } }
+        public bool Climbing { get { return shownClimb; } }
 
         void Awake()
         {
@@ -115,7 +138,6 @@ namespace MageCast
             motor = GetComponent<PlayerMotor>();
             capsule = GetComponent<CharacterController>();
             net = GetComponent<PlayerNet>();
-            caster = GetComponent<Gestures.GestureCaster>();
             health = GetComponent<Combat.Health>();
             if (animator != null) castLayer = animator.GetLayerIndex("Cast");
             if (animator != null)
@@ -123,7 +145,9 @@ namespace MageCast
                 {
                     if (p.nameHash == ClimbHash) hasClimb = animator.HasState(0, ClimbStateHash);
                     if (p.nameHash == FallSpeedHash) hasFallSpeed = true;
+                    if (p.nameHash == FellHash) hasFell = true;
                 }
+            if (animator != null && animator.isHuman && GetComponent<BodyMotion>() == null) gameObject.AddComponent<BodyMotion>();
             if (animator != null && animator.transform != transform)
             {
                 bodyHome = animator.transform.localPosition;
@@ -174,33 +198,31 @@ namespace MageCast
                 // sideways strafe on the way, which is a lie about where she is going.
                 Vector2 wanted = velocity / speed;
                 float angle = Vector2.SignedAngle(shownDir, wanted);
-                if (Mathf.Abs(angle) > 135f)
-                    shownDir = wanted;
+                if (Mathf.Abs(angle) > 135f) { shownDir = wanted; Cuts++; }
                 else
                     shownDir = Rotate(shownDir, angle * (1f - Mathf.Exp(-blendSmoothing * Time.deltaTime)));
             }
 
             // Smoothed, because the input is binary: tapping a key snaps the velocity from 0 to full in
             // one frame and the blend tree would jump between clips mid-stride.
-            shownSpeed = Mathf.Lerp(shownSpeed, effort, 1f - Mathf.Exp(-blendSmoothing * Time.deltaTime));
+            // On a spring: it starts gently too, where a plain easing makes its biggest change in the first frame. And no
+            // more than a sprint, however hard the body was thrown -- there are no faster legs.
+            shownSpeed = Mathf.SmoothDamp(shownSpeed, Mathf.Min(effort, 1.5f), ref shownSpeedV, 1f / blendSmoothing);
 
-            animator.SetFloat(SpeedHash, shownSpeed);
+            animator.SetFloat(SpeedHash, shownSpeed < Trot ? Trot * ShareOfTrot(shownSpeed) : shownSpeed);
 
-            // a spell in hand: she walks
-            bool holding = remote ? net.Holding.Value : caster != null && caster.HeldSpell != null;
-            shownHold = Mathf.MoveTowards(shownHold, holding ? 1f : 0f, HoldBlendSpeed * Time.deltaTime);
-            animator.SetFloat(HoldHash, shownHold);
-            animator.SetFloat(DirXHash, shownDir.x);
-            animator.SetFloat(DirZHash, shownDir.y);
+            Legs();
+            animator.SetFloat(DirXHash, ClipWay.x);
+            animator.SetFloat(DirZHash, ClipWay.y);
 
             // Read from the motor's grounded flag, not from the jump key, so being knocked off your
             // feet or stepping off a ledge looks the same as jumping -- which it should.
-            bool airborne = remote ? !net.Grounded.Value : !motor.IsGrounded;
+            bool airborne = remote ? RemoteAirborne() : !motor.IsGrounded;
 
             // how hard she is coming down, held through the landing: a drop off a roof rolls
             if (hasFallSpeed && airborne)
             {
-                float down = remote ? -remoteVelocity.y : -motor.VerticalSpeed;
+                float down = remote ? -remoteUp : -motor.VerticalSpeed;
                 animator.SetFloat(FallSpeedHash, Mathf.Max(0f, down));
             }
 
@@ -211,6 +233,8 @@ namespace MageCast
             // it every frame instead would let a mid-air steer swap the animation halfway through a jump.
             if (airborne && wasGrounded)
             {
+                // Going up: a jump or a throw, and the legs push off. Not going up: off an edge, straight into the fall.
+                if (hasFell) animator.SetBool(FellHash, (remote ? remoteUp : motor.VerticalSpeed) < 1f);
                 animator.SetBool(JumpBackHash, velocity.y < -backwardJumpThreshold);
                 // The leaping jump for any run forward, not only the sprint: from a jog the plain
                 // jump read as a hop on the spot with the body sailing on underneath it.
@@ -223,9 +247,30 @@ namespace MageCast
             if (castLayer < 0) return;
 
             bool wantCast = drawing || Time.time < sendUntil;
-            float weight = Mathf.Lerp(animator.GetLayerWeight(castLayer), wantCast ? 1f : 0f,
-                                      1f - Mathf.Exp(-castLayerFade * Time.deltaTime));
+            float weight = Mathf.SmoothDamp(animator.GetLayerWeight(castLayer), wantCast ? 1f : 0f, ref castWeightV, 1f / castLayerFade);
             animator.SetLayerWeight(castLayer, weight);
+        }
+
+        /// <summary>
+        /// Which clip carries the legs, and how far the hips turn to have it go the right way.
+        ///
+        /// Forwards and out to the sides the clips blend: a strafe is a run with the hips turned into it. Back and to
+        /// a side they do not -- there one clip runs backwards and the other forwards, and mixed they cancel out into
+        /// feet that do nothing (sliding at 152 % of the body's speed). So past the side it is the backward run
+        /// alone, with the hips turned away from where she goes, as anybody backs off at an angle.
+        /// </summary>
+        void Legs()
+        {
+            float way = Mathf.Atan2(shownDir.x, shownDir.y) * Mathf.Rad2Deg;
+            float aside = Mathf.Abs(way), side = way < 0f ? -1f : 1f;
+            bool was = backing;
+            if (aside > 112f) backing = true; else if (aside < 100f) backing = false;
+            if (was != backing) Cuts++;
+            float turn = 0f;
+            if (backing) { ClipWay = Vector2.down; turn = way - 180f * side; }
+            else if (aside > 90f) { ClipWay = new Vector2(side, 0f); turn = way - 90f * side; }
+            else ClipWay = shownDir;
+            LegsTurn = turn;
         }
 
         /// <summary>
@@ -293,6 +338,11 @@ namespace MageCast
                 if (climbBase.y + ClipRise[i] - HangFeetBelow >= floor - 0.05f) { start = i / (ClipRise.Length - 1f); break; }
                 start = 1f;
             }
+            // Caught at the top of a jump the body is already most of the way up: from the hang, it dropped 0.7 m to
+            // hang below the edge and came up again (23 Dec 2026). It starts where the clip has it as high as it is.
+            float now = animator.transform.position.y + JumpingHips;
+            for (int i = Mathf.RoundToInt(start * (ClipRise.Length - 1f)); i < ClipRise.Length; i++)
+                if (climbBase.y + ClipRise[i] >= now) { start = i / (ClipRise.Length - 1f); break; }
             start = Mathf.Min(start, 0.7f);
             animator.SetFloat(ClimbSpeedHash, ClipLength * (1f - start) / Mathf.Max(0.1f, motor.ClimbSeconds));
             animator.Play(ClimbStateHash, 0, start);
@@ -305,11 +355,12 @@ namespace MageCast
             Transform body = animator.transform;
             if (shownClimb)
             {
+                Lift = 0f;
                 body.SetPositionAndRotation(climbBase, climbFacing);
                 return;
             }
             // on a stair the figure catches up with the capsule together with the view, or it would hop in it
-            float lift = EdgeLift() - motor.StepBehind;
+            float lift = Lift = EdgeLift() - motor.StepBehind;
             if (bodyRelease >= 1f) { body.localPosition = bodyHome + Vector3.up * lift; return; }
             bodyRelease = Mathf.Min(1f, bodyRelease + Time.deltaTime / 0.15f);
             Vector3 home = transform.TransformPoint(bodyHome + Vector3.up * lift);
@@ -318,6 +369,9 @@ namespace MageCast
             body.SetPositionAndRotation(Vector3.Lerp(releaseFrom, home, k), Quaternion.Slerp(releaseFromRot, homeRot, k));
             if (bodyRelease >= 1f) { body.localPosition = bodyHome + Vector3.up * lift; body.localRotation = bodyHomeRot; }
         }
+
+        /// <summary>How far over the capsule's own feet the figure is drawn: behind it on a stair, up on an edge.</summary>
+        public float Lift { get; private set; }
 
         // ---- standing on an edge
         // The controller is a capsule with a round bottom of 0.4 m radius. Half over the edge of a wall it
@@ -368,6 +422,24 @@ namespace MageCast
             return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c).normalized;
         }
 
+        float remoteUp;                  // m/s up, of somebody else's body
+        bool remoteAir, remoteSaid;
+        float remoteSaidAt = -99f;
+
+        /// <summary>
+        /// Whether somebody else's body is off the ground -- when it shows. The word of it comes at once, the
+        /// positions a tenth of a second later (they are interpolated), so the jump used to start on the ground and
+        /// the landing in the air; and which way it left the ground can only be told once it moves.
+        /// </summary>
+        bool RemoteAirborne()
+        {
+            bool said = !net.Grounded.Value;
+            if (said != remoteSaid) { remoteSaid = said; remoteSaidAt = Time.time; }
+            if (said != remoteAir && (Time.time - remoteSaidAt > 0.15f || (said ? Mathf.Abs(remoteUp) > 1.2f : remoteUp > -1f)))
+                remoteAir = said;
+            return remoteAir;
+        }
+
         Vector2 RemoteLocalVelocity()
         {
             Vector3 now = transform.position;
@@ -379,6 +451,7 @@ namespace MageCast
             }
 
             Vector3 raw = (now - lastPosition) / Time.deltaTime;
+            if (Mathf.Abs(raw.y) < 30f) remoteUp = Mathf.Lerp(remoteUp, raw.y, 1f - Mathf.Exp(-25f * Time.deltaTime));
             raw.y = 0f;
             lastPosition = now;
 

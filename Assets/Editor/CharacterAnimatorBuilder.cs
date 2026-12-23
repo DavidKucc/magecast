@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 namespace MageCast.EditorTools
 {
@@ -35,8 +37,8 @@ namespace MageCast.EditorTools
         const string CastFolder = "Assets/Animation/Cast";
 
         /// <summary>
-        /// Mixamo's Pro Magic Pack, used by name for a few roles: the barrier's block, the walk with a
-        /// spell in hand, and the running jump. Not searched by keyword -- it holds a whole library,
+        /// Mixamo's Pro Magic Pack, used by name for a few roles: the barrier's block and two of the
+        /// jumps. Not searched by keyword -- it holds a whole library,
         /// and a keyword search there would hand a role whatever came first.
         /// </summary>
         const string PackFolder = "Assets/Animation/Pro Magic Pack";
@@ -57,12 +59,6 @@ namespace MageCast.EditorTools
         static AnimatorState landRoll;
 
         /// <summary>
-        /// How fast she moves with a spell in hand, as a share of the jog. Must match
-        /// GestureCaster.HoldSpeed, which applies it to the motor; here it sets the walk's playback.
-        /// </summary>
-        const float HoldPace = 0.7f;
-
-        /// <summary>
         /// A character pack whose clips may be borrowed for roles the library has not filled yet.
         ///
         /// Empty on purpose. There used to be one here, and borrowing from it turned out to cost more
@@ -79,14 +75,28 @@ namespace MageCast.EditorTools
         // never settle on either.
         const float JogSpeed = 3.3f;    // plain WASD (was 4.3, then 3.65; slowed twice on request)
 
+        /// <summary>How much faster than JogSpeed and RunSpeed the body really goes: PlayerMotor.paceOverAnimation.</summary>
+        const float PaceOverAnimation = 1.5f;
+
         /// <summary>
-        /// Every locomotion clip plays at this share of the rate that would match its stride to the
-        /// ground. A matter of taste, asked for after playing: at the matched rate the legs looked
-        /// wound up. Below 1 the feet slide a little further -- on top of the pace the motor already
-        /// adds over the animation -- so this and PlayerMotor.paceOverAnimation are the two knobs.
+        /// How much longer than the clip's own the stride is drawn, so that the legs can go round slower and the
+        /// feet still hold the ground. Slower legs were asked for after playing ("wound up" at the rate that
+        /// matches the clip); until 23 Dec 2026 that was paid for by feet sliding at 40 % of the body's speed.
+        /// More than this and the leg cannot reach.
         /// </summary>
-        const float StridePlayback = 0.85f;
-        const float RunSpeed = 4.8f;    // held Shift (was 6.2, then 5.3)
+        const float StrideReach = 1.22f;
+
+        /// <summary>A jog slowed down to this share of the full one takes shorter steps, not only slower ones.</summary>
+        const float TrotPace = PlayerAnimation.Trot, TrotReach = 0.9f;
+
+        const float RunSpeed = 4.8f;
+
+        /// <summary>
+        /// Every change of state is a cut, and BodyMotion carries the pose over it with the speed the body had. A
+        /// crossfade mixes two movements at an even rate instead, and starts and stops doing it with a jerk: a hand
+        /// at 3 m/s through the take-off stood still a frame later, when the 0.08 s were up (23 Dec 2026).
+        /// </summary>
+        const float Cut = 0f;    // held Shift (was 6.2, then 5.3)
         const float BackMultiplier = 0.6f;
         const float StrafeMultiplier = 0.85f;
 
@@ -168,11 +178,22 @@ namespace MageCast.EditorTools
             move.AddChild(back != null ? back : idle, new Vector2(0f, -1f));
             move.AddChild(left != null ? left : idle, new Vector2(-1f, 0f));
             move.AddChild(right != null ? right : idle, new Vector2(1f, 0f));
-            SetStride(move, 0, speed);
-            SetStride(move, 1, speed * BackMultiplier);
-            SetStride(move, 2, speed * StrafeMultiplier);
-            SetStride(move, 3, speed * StrafeMultiplier);
+            float reach = name == "Trot" ? TrotReach : StrideReach;
+            Pace(ctrl, name + "F", SetStride(move, 0, speed, reach));
+            Pace(ctrl, name + "B", SetStride(move, 1, speed * BackMultiplier, reach));
+            Pace(ctrl, name + "S", (SetStride(move, 2, speed * StrafeMultiplier, reach)
+                                    + SetStride(move, 3, speed * StrafeMultiplier, reach)) * 0.5f);
             return move;
+        }
+
+        /// <summary>
+        /// Leaves a number for the running game in the controller, as the default of a parameter nothing sets:
+        /// how fast the feet of a gait go over the ground as it plays (BodyMotion reads it).
+        /// </summary>
+        static void Pace(AnimatorController ctrl, string gait, float metresPerSecond)
+        {
+            ctrl.AddParameter(new AnimatorControllerParameter
+            { name = "Pace" + gait, type = AnimatorControllerParameterType.Float, defaultFloat = metresPerSecond });
         }
 
         /// <summary>
@@ -220,6 +241,8 @@ namespace MageCast.EditorTools
                                             "2h magic attack", "2h", "shield", "barrier");
 
             SetLooping(idle, true);   // stood in for as long as nobody touches a key
+            KeepHeight(idle, float.NaN);
+            float boots = Soles(idle);
             SetLooping(draw, true);   // held while the glyph is being drawn, however long that takes
             sendAttack = TrimToStrike(sendAttack, "SendAttack");
 
@@ -230,12 +253,6 @@ namespace MageCast.EditorTools
             SetLooping(blockEnd, false);
             if (blockStart != null) sendShield = blockStart;
             else sendShield = TrimToStrike(sendShield, "SendShield");
-
-            // A spell in hand: she walks instead of jogging.
-            AnimationClip walkF = PackClip("Standing Walk Forward"), walkB = PackClip("Standing Walk Back");
-            AnimationClip walkL = PackClip("Standing Walk Left"), walkR = PackClip("Standing Walk Right");
-            foreach (AnimationClip w in new[] { walkF, walkB, walkL, walkR }) SetLooping(w, true);
-            bool canWalk = walkF != null && walkB != null && walkL != null && walkR != null;
 
             // Only the idle is genuinely required -- it is what every other role falls back to. The rest
             // degrade instead of aborting, so the project still builds and runs while the library is
@@ -265,6 +282,15 @@ namespace MageCast.EditorTools
             // "backward" is matched before "run", or "Run Backward" would answer a search for "run".
             LocomotionSet loco = LocomotionSet.Resolve();
 
+            bool turned = false;
+            foreach (AnimationClip c in new[] { loco.JogFwd, loco.RunFwd }) turned |= FaceTheWay(c, Vector3.forward);
+            foreach (AnimationClip c in new[] { loco.JogBack, loco.RunBack }) turned |= FaceTheWay(c, Vector3.back);
+            foreach (AnimationClip c in new[] { loco.JogLeft, loco.RunLeft }) turned |= FaceTheWay(c, Vector3.left);
+            foreach (AnimationClip c in new[] { loco.JogRight, loco.RunRight }) turned |= FaceTheWay(c, Vector3.right);
+            foreach (AnimationClip c in new[] { loco.JogFwd, loco.JogBack, loco.JogLeft, loco.JogRight, loco.RunFwd, loco.RunBack, loco.RunLeft, loco.RunRight })
+                turned |= KeepHeight(c, boots);
+            if (turned) loco = LocomotionSet.Resolve();          // reimported: fetch the clips again
+
             if (!AssetDatabase.IsValidFolder("Assets/Animation"))
                 AssetDatabase.CreateFolder("Assets", "Animation");
 
@@ -275,11 +301,11 @@ namespace MageCast.EditorTools
             ctrl.AddParameter("DirZ", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("Airborne", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("JumpBack", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Fell", AnimatorControllerParameterType.Bool);       // left the ground without going up
             ctrl.AddParameter("Drawing", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("Send", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("Defensive", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("LeftHand", AnimatorControllerParameterType.Bool);   // mirrors the send
-            ctrl.AddParameter("Hold", AnimatorControllerParameterType.Float);      // 1 = a spell in hand: walk
             ctrl.AddParameter("JumpRun", AnimatorControllerParameterType.Bool);    // took off sprinting
             ctrl.AddParameter("Dead", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("FallSpeed", AnimatorControllerParameterType.Float);  // m/s down, held after landing
@@ -314,32 +340,14 @@ namespace MageCast.EditorTools
             // Feeding it raw m/s would put a full-speed backpedal at 2.4 and drag idle back in at 40%,
             // which is the same bug in a different costume.
             //
-            // And an outer blend on Hold on top of that: with a spell in hand she walks (the pack's walk,
-            // at HoldPace of the jog), and letting go of the spell blends back into the free tree.
-            BlendTree outer;
-            var locomotion = ctrl.CreateBlendTreeInController("Locomotion", out outer, 0);
-            outer.blendType = BlendTreeType.Simple1D;
-            outer.blendParameter = "Hold";
-            outer.useAutomaticThresholds = false;
-
-            BlendTree tree = outer.CreateBlendTreeChild(0f);
-            tree.name = "Free";
+            // The walk the magic pack has for carrying a spell is not here any more (23 Dec 2026): it was made for
+            // 1.7 m/s and the body does 3.5, which no stride is long enough for -- sideways the feet slid at 95 % of
+            // its speed. Nobody walks that fast; they jog.
+            BlendTree tree;
+            var locomotion = ctrl.CreateBlendTreeInController("Locomotion", out tree, 0);
             tree.blendType = BlendTreeType.Simple1D;
             tree.blendParameter = "Speed";
             tree.useAutomaticThresholds = false;
-
-            if (canWalk)
-            {
-                BlendTree walk = BuildMoveTree(ctrl, "Walk", JogSpeed * HoldPace, idle, walkF, walkB, walkL, walkR);
-                BlendTree held = outer.CreateBlendTreeChild(1f);
-                held.name = "Holding";
-                held.blendType = BlendTreeType.Simple1D;
-                held.blendParameter = "Speed";
-                held.useAutomaticThresholds = false;
-                held.AddChild(idle, 0f);
-                held.AddChild(walk, HoldPace);
-            }
-            else Debug.LogWarning("[Animator] no walk clips in " + PackFolder + " - holding a spell keeps the jog");
 
             float footfall = loco.RunFwd != null ? FootDownPhase(loco.RunFwd) : -1f;
             if (footfall >= 0f)
@@ -348,7 +356,16 @@ namespace MageCast.EditorTools
                 AlignFootfall(run, footfall);
             }
 
+            Pace(ctrl, "Boot", Mathf.Clamp(-boots, 0f, 0.1f));
+            Pace(ctrl, "IdleT", idle.length);
             tree.AddChild(idle, 0f);
+            // The same run gone at three fifths of the speed -- drawing (60 %) and with a spell in hand (70 %): rather
+            // slower legs and shorter steps than the jog mixed half and half with standing.
+            BlendTree trot = BuildMoveTree(ctrl, "Trot", JogSpeed * TrotPace, idle,
+                                           loco.JogFwd, loco.JogBack, loco.JogLeft, loco.JogRight);
+            if (footfall >= 0f) AlignFootfall(trot, footfall);
+            Pace(ctrl, "TrotT", loco.JogFwd != null ? loco.JogFwd.length / Mathf.Max(0.1f, trot.children[0].timeScale) : idle.length);
+            tree.AddChild(trot, TrotPace);
             tree.AddChild(jog, 1f);
             tree.AddChild(run, RunSpeed / JogSpeed);
 
@@ -391,7 +408,7 @@ namespace MageCast.EditorTools
                 landRoll.motion = roll;
                 landRoll.speed = 1.1f;
                 var rollDone = landRoll.AddTransition(locomotion);
-                rollDone.hasExitTime = true; rollDone.exitTime = 0.85f; rollDone.duration = 0.15f;
+                rollDone.hasExitTime = true; rollDone.exitTime = 0.92f; rollDone.duration = Cut;
             }
 
             RepairJumpFiles();
@@ -399,19 +416,33 @@ namespace MageCast.EditorTools
             JumpPhases backward = ResolveJump("JumpBack", true);
             JumpPhases running = ResolveRunningJump(forward.Air);
 
+            // A jump as one movement, from the push-off to the feet reaching for the ground. It used to start with
+            // the crouch before the push -- but by then the motor already has the body in the air, so it rose
+            // standing, crouched at the top, and stretched out on the way down (seen on film, 23 Dec 2026).
+            float rise = 1f, backRise = 1f;
+            AnimationClip leap = CutFlight(PackFolder + "/Standing Jump.fbx", "JumpLeap", null, ref rise);
+            if (leap != null) forward.Up = leap;
+            AnimationClip backLeap = CutFlight(JumpFolder + "/Jump (1).fbx", "JumpBackLeap", "JumpBackDown", ref backRise);
+            if (backLeap != null && forward.Complete)
+            {
+                backward.Up = backLeap;
+                backward.Air = forward.Air;
+                backward.Land = FindClipIn(JumpFolder + "/Jump (1).fbx", "JumpBackDown");
+            }
+
             if (forward.Complete)
             {
                 // Sprinting (Shift) takes off into the pack's running jump. Checked first: the forward
                 // chain would otherwise take a sprinting take-off too, since it only asks "not backward".
-                if (running.Complete) BuildJumpChain(sm, locomotion, "JumpRun", running, 0, "JumpRun");
+                if (running.Complete) BuildJumpChain(sm, locomotion, "JumpRun", running, 0, 1f, "JumpRun");
                 else Debug.LogWarning("[Animator] no running jump - a sprinting take-off uses the plain one");
                 // Two chains, because leaping backwards is a different shape from leaping forwards and
                 // this character faces the camera while she does both. Which chain runs is latched at
                 // the moment she leaves the ground; it must not switch mid-flight.
                 // Gate -1 means "whenever airborne": with only one chain there is nothing to choose
                 // between, and a condition on JumpBack would strand her running in mid-air.
-                BuildJumpChain(sm, locomotion, "Jump", forward, backward.Complete ? 0 : -1);
-                if (backward.Complete) BuildJumpChain(sm, locomotion, "JumpBack", backward, 1);
+                BuildJumpChain(sm, locomotion, "Jump", forward, backward.Complete ? 0 : -1, rise);
+                if (backward.Complete) BuildJumpChain(sm, locomotion, "JumpBack", backward, 1, backRise);
                 else Debug.LogWarning("[Animator] no backward jump found - every jump uses the forward one");
             }
             else
@@ -437,10 +468,10 @@ namespace MageCast.EditorTools
                 var enter = sm.AddAnyStateTransition(down);
                 enter.AddCondition(AnimatorConditionMode.If, 0f, "Dead");
                 enter.AddCondition(AnimatorConditionMode.Equals, i, "DeathDir");
-                enter.duration = 0.1f; enter.hasExitTime = false; enter.canTransitionToSelf = false;
+                enter.duration = Cut; enter.hasExitTime = false; enter.canTransitionToSelf = false;
                 var up = down.AddTransition(locomotion);
                 up.AddCondition(AnimatorConditionMode.IfNot, 0f, "Dead");
-                up.duration = 0.1f; up.hasExitTime = false;
+                up.duration = Cut; up.hasExitTime = false;
             }
 
             // --- climbing ---
@@ -476,26 +507,26 @@ namespace MageCast.EditorTools
                     standState.speed = stand.length / ClimbStandSeconds;
                     var standFall = standState.AddTransition(locomotion);
                     standFall.AddCondition(AnimatorConditionMode.If, 0f, "Airborne");
-                    standFall.duration = 0.1f; standFall.hasExitTime = false;
+                    standFall.duration = Cut; standFall.hasExitTime = false;
                     var walkAway = standState.AddTransition(locomotion);
                     walkAway.AddCondition(AnimatorConditionMode.Greater, MovingLanding, "Speed");
-                    walkAway.duration = 0.12f; walkAway.hasExitTime = false;
+                    walkAway.duration = Cut; walkAway.hasExitTime = false;
                     var stood = standState.AddTransition(locomotion);
-                    stood.hasExitTime = true; stood.exitTime = 0.9f; stood.duration = 0.12f;
+                    stood.hasExitTime = true; stood.exitTime = 0.9f; stood.duration = Cut;
                     after = standState;
                 }
                 // knocked off the ledge: straight back to the legs, which hand over to the fall
                 var letGo = climbState.AddTransition(locomotion);
                 letGo.AddCondition(AnimatorConditionMode.IfNot, 0f, "Climb");
                 letGo.AddCondition(AnimatorConditionMode.If, 0f, "Airborne");
-                letGo.duration = 0.1f; letGo.hasExitTime = false;
+                letGo.duration = Cut; letGo.hasExitTime = false;
                 // A cut, not a blend. The last frame of the climb and the first of the stand-up are the
                 // same crouch to within 0.15 m -- but drawn from two different anchors (the ledge, then
                 // the capsule), and blending the two poses across the anchor change sank the feet 0.3 m
                 // into the ledge for a tenth of a second. Measured, then cut.
                 var climbOut = climbState.AddTransition(after);
                 climbOut.AddCondition(AnimatorConditionMode.IfNot, 0f, "Climb");
-                climbOut.duration = 0f; climbOut.hasExitTime = false;
+                climbOut.duration = Cut; climbOut.hasExitTime = false;
                 Debug.Log("[Anim] climb: " + AssetDatabase.GetAssetPath(climb) + " " + climb.length.ToString("F2")
                           + " s, stand-up " + (stand != null ? stand.length.ToString("F2") + " s" : "none"));
             }
@@ -530,9 +561,9 @@ namespace MageCast.EditorTools
                 lower.mirrorParameter = "LeftHand";
                 foreach (AnimatorStateTransition t in shield.transitions) shield.RemoveTransition(t);
                 var up = shield.AddTransition(lower);
-                up.hasExitTime = true; up.exitTime = 0.95f; up.duration = 0.08f;
+                up.hasExitTime = true; up.exitTime = 0.95f; up.duration = Cut;
                 var down = lower.AddTransition(sDraw);
-                down.hasExitTime = true; down.exitTime = 0.85f; down.duration = 0.15f;
+                down.hasExitTime = true; down.exitTime = 0.95f; down.duration = Cut;
             }
 
             ctrl.AddLayer(new AnimatorControllerLayer
@@ -1028,8 +1059,8 @@ namespace MageCast.EditorTools
 
                 ModelImporterClipAnimation[] cas = imp.clipAnimations;
                 if (cas == null || cas.Length == 0) continue;    // untouched, still a usable source
-                // one named cut (a trimmed take-off, landing or roll) is deliberate, not a broken split
-                if (cas.Length == 1) continue;
+                // one named cut (a trimmed take-off, landing or roll) is deliberate, not a broken split; so is a flight
+                if (cas.Length == 1 || cas[0].name.EndsWith("Leap")) continue;
 
                 bool valid = cas.Length == 3
                              && cas[0].name.EndsWith("Up")
@@ -1393,10 +1424,52 @@ namespace MageCast.EditorTools
         /// <summary>Above this much of a jog (the Speed parameter), a landing counts as a moving one.</summary>
         const float MovingLanding = 0.3f;
 
+        /// <summary>How long a jump from flat ground is in the air: 1.35 m up and down at 22 m/s^2.</summary>
+        const float JumpFlight = 0.72f;
+
+        /// <summary>
+        /// Cuts a whole jump down to its flight -- from the legs pushing off to the feet touching down -- and,
+        /// if <paramref name="landing"/> is given, what follows as that clip. The rise stays out of the pose, the
+        /// motor does the rising. <paramref name="rate"/> is the speed that fits the flight into a jump's.
+        /// </summary>
+        static AnimationClip CutFlight(string path, string flight, string landing, ref float rate)
+        {
+            var imp = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (imp == null) return null;
+            AnimationClip cut = FindClipIn(path, flight);
+            if (cut == null)
+            {
+                AnimationClip whole = SingleClip(path);
+                ModelImporterClipAnimation[] source = imp.defaultClipAnimations;
+                AnimationCurve height = whole != null ? RootCurve(whole, "RootT.y") : null;
+                if (height == null || source == null || source.Length == 0) return null;
+                float fps = whole.frameRate > 1f ? whole.frameRate : 30f;
+                int frames = Mathf.RoundToInt(whole.length * fps), apex = 0;
+                for (int i = 0; i <= frames; i++) if (height.Evaluate(i / fps) > height.Evaluate(apex / fps)) apex = i;
+                float stand = height.Evaluate(0f), low = stand;
+                int dip = 0;
+                for (int i = 0; i <= apex; i++) if (height.Evaluate(i / fps) < low) { low = height.Evaluate(i / fps); dip = i; }
+                // from the push well under way: the crouch before it would show in the air
+                int off = dip, down = frames;
+                while (off < apex && height.Evaluate(off / fps) < Mathf.Lerp(low, stand, 0.5f)) off++;
+                for (int i = apex; i <= frames; i++) if (height.Evaluate(i / fps) <= stand - 0.02f) { down = i; break; }
+                int first = Mathf.RoundToInt(source[0].firstFrame);
+                var cuts = new List<ModelImporterClipAnimation> { Slice(source[0], flight, first + off, first + down, false) };
+                if (landing != null) cuts.Add(Slice(source[0], landing, first + down, first + frames, false, true));
+                imp.clipAnimations = cuts.ToArray();
+                imp.SaveAndReimport();
+                cut = FindClipIn(path, flight);
+                Debug.Log("[Animator] " + flight + ": frames " + off + "-" + down + " of " + frames + " of " + System.IO.Path.GetFileName(path));
+            }
+            if (cut != null) rate = Mathf.Clamp(cut.length / JumpFlight, 0.5f, 1.5f);
+            return cut;
+        }
+
         static void BuildJumpChain(AnimatorStateMachine sm, AnimatorState locomotion, string prefix,
-                                   JumpPhases phases, int gate, string onlyIf = null)
+                                   JumpPhases phases, int gate, float rate = 1f, string onlyIf = null)
         {
             var sUp = sm.AddState(prefix + "Up"); sUp.motion = phases.Up;
+            sUp.speed = rate;
             var sAir = sm.AddState(prefix + "Air"); sAir.motion = phases.Air;
 
             // A hang that is not a loop gets frozen on one frame instead of played.
@@ -1426,13 +1499,24 @@ namespace MageCast.EditorTools
                 toAir.AddCondition(gate == 1 ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot,
                                    0f, "JumpBack");
             if (onlyIf != null) toAir.AddCondition(AnimatorConditionMode.If, 0f, onlyIf);
-            toAir.duration = 0.06f; toAir.hasExitTime = false;
+            toAir.AddCondition(AnimatorConditionMode.IfNot, 0f, "Fell");
+            toAir.duration = Cut; toAir.hasExitTime = false;
+
+            // Off an edge or dropped, nobody pushes off: the stride goes over into the fall by itself.
+            if (prefix == "Jump")
+            {
+                var toFall = locomotion.AddTransition(sAir);
+                toFall.AddCondition(AnimatorConditionMode.If, 0f, "Airborne");
+                toFall.AddCondition(AnimatorConditionMode.If, 0f, "Fell");
+                toFall.duration = Cut; toFall.hasExitTime = false;
+                toFall.interruptionSource = TransitionInterruptionSource.Destination;
+            }
 
             // Only while still in the air, and a landing may cut it short: a running jump's rise is the
             // whole flight, so it ends just as the feet touch, and a hand-over to the fall loop started
             // there kept her "falling" on the ground for a fifth of a second.
             var upToAir = sUp.AddTransition(sAir);
-            upToAir.hasExitTime = true; upToAir.exitTime = 0.95f; upToAir.duration = 0.08f;
+            upToAir.hasExitTime = true; upToAir.exitTime = 0.95f; upToAir.duration = Cut;
             upToAir.AddCondition(AnimatorConditionMode.If, 0f, "Airborne");
             upToAir.interruptionSource = TransitionInterruptionSource.Destination;
 
@@ -1453,32 +1537,32 @@ namespace MageCast.EditorTools
                     hard.AddCondition(AnimatorConditionMode.IfNot, 0f, "Airborne");
                     hard.AddCondition(AnimatorConditionMode.Greater, HardLanding, "FallSpeed");
                     hard.AddCondition(AnimatorConditionMode.Greater, MovingLanding, "Speed");
-                    hard.duration = 0.06f; hard.hasExitTime = false;
+                    hard.duration = Cut; hard.hasExitTime = false;
                 }
 
                 var runOut = from.AddTransition(locomotion);
                 runOut.AddCondition(AnimatorConditionMode.IfNot, 0f, "Airborne");
                 runOut.AddCondition(AnimatorConditionMode.Greater, MovingLanding, "Speed");
-                runOut.duration = 0.10f; runOut.hasExitTime = false;
+                runOut.duration = Cut; runOut.hasExitTime = false;
                 runOut.interruptionSource = TransitionInterruptionSource.Destination;
 
                 var land = from.AddTransition(sLand);
                 land.AddCondition(AnimatorConditionMode.IfNot, 0f, "Airborne");
-                land.duration = from == sUp ? 0.08f : 0.10f; land.hasExitTime = false;
+                land.duration = Cut; land.hasExitTime = false;
                 land.interruptionSource = TransitionInterruptionSource.Destination;   // jump again at once
             }
 
             // A standing landing that starts moving is let go of at once, for the same reason.
             var landMove = sLand.AddTransition(locomotion);
             landMove.AddCondition(AnimatorConditionMode.Greater, MovingLanding, "Speed");
-            landMove.duration = 0.12f; landMove.hasExitTime = false;
+            landMove.duration = Cut; landMove.hasExitTime = false;
             // a jump straight out of a landing must not wait for the hand-back to the legs to finish
             landMove.interruptionSource = TransitionInterruptionSource.Destination;
 
             // Left early, at 80%: the tail of the recovery is a stand-up the locomotion blend does
             // better anyway, and holding it longer makes running away from a landing feel stuck.
             var landDone = sLand.AddTransition(locomotion);
-            landDone.hasExitTime = true; landDone.exitTime = 0.8f; landDone.duration = 0.12f;
+            landDone.hasExitTime = true; landDone.exitTime = 0.8f; landDone.duration = Cut;
             landDone.interruptionSource = TransitionInterruptionSource.Destination;
 
             var landToUp = sLand.AddTransition(sUp);
@@ -1487,7 +1571,7 @@ namespace MageCast.EditorTools
                 landToUp.AddCondition(gate == 1 ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot,
                                       0f, "JumpBack");
             if (onlyIf != null) landToUp.AddCondition(AnimatorConditionMode.If, 0f, onlyIf);
-            landToUp.duration = 0.06f; landToUp.hasExitTime = false;
+            landToUp.duration = Cut; landToUp.hasExitTime = false;
         }
 
         /// <summary>
@@ -1713,14 +1797,14 @@ namespace MageCast.EditorTools
             enter.AddCondition(AnimatorConditionMode.If, 0f, "Send");
             enter.AddCondition(defensive ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot,
                                0f, "Defensive");
-            enter.duration = 0.05f; enter.hasExitTime = false; enter.canTransitionToSelf = false;
+            enter.duration = Cut; enter.hasExitTime = false; enter.canTransitionToSelf = false;
 
             // The clip is already only the useful part, so it runs almost to its end and then blends
             // back under the drawing pose.
             var done = s.AddTransition(back);
             done.hasExitTime = true;
             done.exitTime = 0.85f;
-            done.duration = 0.15f;
+            done.duration = Cut;
             return s;
         }
 
@@ -1761,21 +1845,184 @@ namespace MageCast.EditorTools
             return bestAt;
         }
 
-        static void SetStride(BlendTree tree, int index, float wantedSpeed)
+        /// <summary>
+        /// Keeps the turn of the body that belongs to the clip, and has the clip run the way it is meant to:
+        /// Mixamo's strafes are runs with the hips turned 77 degrees into the way they go, and its backward run is
+        /// authored facing away. Imported "based upon body orientation" that turn went into root motion, which this
+        /// character does not use, and was lost: sideways the legs ran FORWARDS under a body sliding sideways
+        /// (feet sliding at 92 % of its speed), and on the way back and to a side they cancelled each other out
+        /// (152 %). Measured 23 Dec 2026, there since the first import.
+        /// True if the file was changed (every reference to its clips is stale then).
+        /// </summary>
+        static bool FaceTheWay(AnimationClip clip, Vector3 way)
+        {
+            if (clip == null) return false;
+            string path = AssetDatabase.GetAssetPath(clip), name = clip.name;
+            var imp = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (imp == null) return false;
+            ModelImporterClipAnimation[] clips = imp.clipAnimations;
+            if (clips == null || clips.Length == 0) clips = imp.defaultClipAnimations;
+            bool changed = false;
+            // kept first and looked at then: with the turn still in root motion, there is no telling its own way
+            for (int pass = 0; pass < 2; pass++)
+            {
+                bool kept = System.Array.TrueForAll(clips, c => c.lockRootRotation);
+                float off = kept ? Vector3.SignedAngle(-StanceVelocity(FindClipIn(path, name)), way, Vector3.up) : 0f;
+                off = Mathf.Round(off / 90f) * 90f;          // which way it was authored, not a correction of it
+                if (kept && off == 0f) break;
+                foreach (ModelImporterClipAnimation c in clips)
+                {
+                    c.lockRootRotation = true;
+                    c.keepOriginalOrientation = true;
+                    c.rotationOffset = kept ? Mathf.Repeat(c.rotationOffset + off, 360f) : 0f;
+                }
+                imp.clipAnimations = clips;
+                imp.SaveAndReimport();
+                imp = (ModelImporter)AssetImporter.GetAtPath(path);
+                clips = imp.clipAnimations;
+                changed = true;
+            }
+            if (!changed) return false;
+            Vector3 now = -StanceVelocity(FindClipIn(path, name));
+            Debug.Log(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "[Animator] {0}: keeps its own facing, turned {1:F0} deg; runs {2:F0} deg off the way it is for, {3:F1} m/s",
+                System.IO.Path.GetFileName(path), clips[0].rotationOffset, Vector3.Angle(now, way), now.magnitude));
+            return true;
+        }
+
+        /// <summary>
+        /// The rise and fall of the body belongs to the pose. Left to the root it is lost -- nothing in the game
+        /// applies root motion -- and the hips ran level while the feet did the bobbing: 1 cm over the floor where
+        /// the run forward stands on it, 12 cm in it on the run backwards (23 Dec 2026).
+        /// And every one of them is stood on the floor the idle stands on: put on another skeleton, the clips came
+        /// out 3 cm over it to 4 cm under.
+        /// </summary>
+        static bool KeepHeight(AnimationClip clip, float soles)
+        {
+            if (clip == null) return false;
+            string path = AssetDatabase.GetAssetPath(clip), name = clip.name;
+            var imp = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (imp == null) return false;
+            ModelImporterClipAnimation[] clips = imp.clipAnimations;
+            if (clips == null || clips.Length == 0) clips = imp.defaultClipAnimations;
+            bool changed = false;
+            if (!System.Array.TrueForAll(clips, c => c.lockRootHeightY && c.keepOriginalPositionY))
+            {
+                foreach (ModelImporterClipAnimation c in clips) { c.lockRootHeightY = true; c.keepOriginalPositionY = true; c.heightFromFeet = false; }
+                imp.clipAnimations = clips;
+                imp.SaveAndReimport();
+                changed = true;
+            }
+            for (int pass = 0; pass < 3 && !float.IsNaN(soles); pass++)
+            {
+                float off = soles - Soles(FindClipIn(path, name));
+                if (Mathf.Abs(off) < 0.003f) break;
+                imp = (ModelImporter)AssetImporter.GetAtPath(path);
+                clips = imp.clipAnimations;
+                foreach (ModelImporterClipAnimation c in clips) c.heightOffset -= off;       // the offset lowers
+                imp.clipAnimations = clips;
+                imp.SaveAndReimport();
+                changed = true;
+                Debug.Log(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "[Animator] {0}: {1:F1} cm {2}, to stand where the idle stands; {3:F1} cm off it now", System.IO.Path.GetFileName(path),
+                    Mathf.Abs(off) * 100f, off > 0f ? "up" : "down", (soles - Soles(FindClipIn(path, name))) * 100f));
+            }
+            return changed;
+        }
+
+        /// <summary>
+        /// How a foot moves over the ground, relative to the hips, while it stands on it: the opposite of the way
+        /// and the speed the clip runs at. Mean of both feet, in the model's own space, metres a second.
+        /// </summary>
+        static Vector3 StanceVelocity(AnimationClip clip)
+        {
+            GameObject probe = SpawnProbe();
+            if (probe == null || clip == null) return Vector3.zero;
+            Animator animator = probe.GetComponent<Animator>();
+            animator.applyRootMotion = false;
+            Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            Transform[] toes = { animator.GetBoneTransform(HumanBodyBones.LeftToes), animator.GetBoneTransform(HumanBodyBones.RightToes) };
+            if (hips == null || toes[0] == null || toes[1] == null) { Object.DestroyImmediate(probe); return Vector3.zero; }
+
+            const int Steps = 90;
+            var at = new Vector3[2, Steps + 1];
+            // Played, not sampled: SampleAnimation puts the root motion back in and ignores the clip's turn, so it
+            // shows a clip going a way it never goes in the game.
+            AnimationClipPlayable play;
+            PlayableGraph graph = PlayOn(animator, clip, out play);
+            for (int i = 0; i <= Steps; i++)
+            {
+                play.SetTime(clip.length * i / Steps);
+                graph.Evaluate();
+                probe.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                for (int f = 0; f < 2; f++)
+                    at[f, i] = new Vector3(toes[f].position.x - hips.position.x, toes[f].position.y, toes[f].position.z - hips.position.z);
+            }
+            graph.Destroy();
+            Object.DestroyImmediate(probe);
+
+            Vector3 sum = Vector3.zero;
+            for (int f = 0; f < 2; f++)
+            {
+                float low = float.MaxValue;
+                for (int i = 0; i <= Steps; i++) low = Mathf.Min(low, at[f, i].y);
+                Vector3 v = Vector3.zero;
+                int n = 0;
+                for (int i = 0; i < Steps; i++)
+                    if (at[f, i].y < low + 0.03f && at[f, i + 1].y < low + 0.03f) { v += at[f, i + 1] - at[f, i]; n++; }
+                if (n > 0) sum += v / (n * clip.length / Steps);
+            }
+            sum.y = 0f;
+            return sum * 0.5f;
+        }
+
+        /// <summary>
+        /// The lowest the skin gets anywhere in a clip, over its own origin: where it stands. Below zero, since the
+        /// boots are thicker than the soles the clips were made with.
+        /// </summary>
+        static float Soles(AnimationClip clip)
+        {
+            GameObject probe = SpawnProbe();
+            if (probe == null || clip == null) return 0f;
+            AnimationClipPlayable play;
+            PlayableGraph graph = PlayOn(probe.GetComponent<Animator>(), clip, out play);
+            var baked = new Mesh();
+            float low = float.MaxValue;
+            const int Steps = 24;
+            for (int i = 0; i < Steps; i++)
+            {
+                play.SetTime(clip.length * i / Steps);
+                graph.Evaluate();
+                probe.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                foreach (SkinnedMeshRenderer r in probe.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    r.BakeMesh(baked, true);
+                    Matrix4x4 to = r.transform.localToWorldMatrix;
+                    foreach (Vector3 v in baked.vertices) low = Mathf.Min(low, to.MultiplyPoint3x4(v).y);
+                }
+            }
+            Object.DestroyImmediate(baked);
+            graph.Destroy();
+            Object.DestroyImmediate(probe);
+            return low;
+        }
+
+        /// <summary>
+        /// Plays a clip at the rate that has its foot go over the ground at <paramref name="wantedSpeed"/> once the
+        /// figure has lengthened the stride by <paramref name="reach"/> (BodyMotion does, from the pace written
+        /// down here). Returns that pace: how fast the clip's own feet go at the rate it plays.
+        /// </summary>
+        static float SetStride(BlendTree tree, int index, float wantedSpeed, float reach)
         {
             ChildMotion[] children = tree.children;
-            if (index < 0 || index >= children.Length) return;
-
-            AnimationClip clip = children[index].motion as AnimationClip;
-            if (clip == null) return;
-
-            float authoredSpeed = MeasureAuthoredSpeed(clip);
-            if (authoredSpeed < 0.2f) return;
-
-            // clamped: a clip that needs tripling looks frantic, and that is a signal the movement
-            // speed is wrong rather than something to paper over
-            children[index].timeScale = Mathf.Clamp(wantedSpeed / authoredSpeed * StridePlayback, 0.5f, 2f);
+            AnimationClip clip = index >= 0 && index < children.Length ? children[index].motion as AnimationClip : null;
+            float own = clip != null ? StanceVelocity(clip).magnitude : 0f;
+            if (own < 0.2f) return 0f;
+            // clamped: a clip that needs doubling looks frantic, and that is a signal the movement speed is
+            // wrong rather than something to paper over
+            children[index].timeScale = Mathf.Clamp(wantedSpeed * PaceOverAnimation / (own * reach), 0.5f, 1.7f);
             tree.children = children;
+            return own * children[index].timeScale;
         }
 
         /// <summary>
@@ -1866,6 +2113,20 @@ namespace MageCast.EditorTools
             if (a == null) a = go.AddComponent<Animator>();
             if (a.avatar == null || !a.avatar.isHuman) a.avatar = CharacterSkin.AvatarFor(prefab);
             return go;
+        }
+
+        /// <summary>A clip on a probe the way the game plays it, a frame at a time: SetTime, then Evaluate.</summary>
+        static PlayableGraph PlayOn(Animator animator, AnimationClip clip, out AnimationClipPlayable play)
+        {
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;         // nobody is looking at a probe
+            PlayableGraph graph = PlayableGraph.Create("Probe");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            play = AnimationClipPlayable.Create(graph, clip);
+            play.SetApplyFootIK(false);          // on by itself, and off in the states of the controller
+            AnimationPlayableOutput.Create(graph, "Probe", animator).SetSourcePlayable(play);
+            graph.Play();
+            return graph;
         }
 
         static AvatarMask BuildUpperBodyMask()

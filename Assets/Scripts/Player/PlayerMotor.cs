@@ -218,7 +218,17 @@ namespace MageCast
         {
             get
             {
-                Vector3 world = new Vector3(velocity.x + external.x, 0f, velocity.z + external.z);
+                // Less what a wall, or somebody in the way, takes of it: the motor goes on wanting to go through,
+                // and the legs used to run at full tilt against the stone (23 Dec 2026).
+                Vector3 asked = new Vector3(velocity.x + external.x, 0f, velocity.z + external.z);
+                Vector3 world = asked;
+                float lost = held.magnitude;
+                if (lost > 0f)
+                {
+                    Vector3 into = held / lost;
+                    float gone = Vector3.Dot(asked, into);
+                    world = asked - into * Mathf.Clamp(lost, 0f, Mathf.Max(0f, gone));      // stopped, never turned back
+                }
                 Vector3 local = transform.InverseTransformDirection(world);
                 return new Vector2(local.x, local.z);
             }
@@ -450,6 +460,7 @@ namespace MageCast
             tossed = false;
             walking = false;
             StepBehind = 0f;
+            held = Vector3.zero;
             IsClimbing = false;
             Stamina = 1f;
             Winded = false;
@@ -603,6 +614,7 @@ namespace MageCast
             step.y = (before + velocity.y) * 0.5f + external.y;
             Vector3 stood = transform.position;
             CollisionFlags touched = cc.Move(step * Time.deltaTime);
+            NoteHeld(step, transform.position - stood);
             if (walking && !jumpReady && !tossed) EaseStep(stood, transform.position - stood);
             // Head against something: the way up ends there. Left alone, the body hung under a ceiling until
             // gravity had used up the rest of the throw -- over half a second after a leap.
@@ -618,6 +630,18 @@ namespace MageCast
             // exponential bleed-off, framerate independent
             external *= Mathf.Exp(-externalDamping * Time.deltaTime);
             if (external.sqrMagnitude < 0.01f) external = Vector3.zero;
+        }
+
+        /// <summary>The part of the ground speed asked for that something in the way did not let through, m/s, evened out.</summary>
+        Vector3 held;
+
+        void NoteHeld(Vector3 asked, Vector3 moved)
+        {
+            if (Time.deltaTime <= 0f) return;
+            Vector3 lost = asked - moved / Time.deltaTime;
+            lost.y = 0f;
+            held = Vector3.Lerp(held, lost, 1f - Mathf.Exp(-18f * Time.deltaTime));
+            if (held.sqrMagnitude < 0.0025f) held = Vector3.zero;
         }
 
         /// <summary>Was on its feet last frame -- walked off whatever it stood on, as opposed to jumped or thrown.</summary>
@@ -724,6 +748,7 @@ namespace MageCast
             climbFrom = feet;
             climbUp = up;
             climbTo = land;
+            held = Vector3.zero;
             velocity = Vector3.zero;
             external = Vector3.zero;
             return true;
