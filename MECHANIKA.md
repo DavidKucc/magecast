@@ -234,8 +234,8 @@ a `LagAudit`: server ve vlastním procesu, host v editoru, oba přes Relay, ping
 - cíl je vidět o **134–142 ms** pozadu — 0,7 m u běžícího, 1,0 m u sprintujícího;
 - kdo míří přesně podle letu kouzla, trefí běžícího bleskem 1 ze 4 a ohněm 2 ze 4; 4 ze 4 až s předstihem
   **navíc 0,10–0,20 s**;
-- z toho asi 70 ms dělá vyhlazování v síťové knihovně (`MaximumInterpolationTime` 0,1 s), ne ping: s 0,05 s je
-  cíl pozadu 86 ms, s 0,033 s 68 ms, a pohyb zůstane plynulý (rychlost na obrazovce kolísá o 0,09 místo 0,05 m/s).
+- z toho asi 85 ms dělá vyhlazování, ne ping. Od 23. 12. je naše vlastní (`MotionPlayback.Least`), se stejným zpožděním
+  jako předtím v knihovně. Méně by šlo jen za cenu toho, že špatná síť bude na pohybu zase vidět.
 Zpětná kompenzace (lag compensation) zatím není.
 
 ## Když kouzlo netrefí člověka
@@ -976,7 +976,14 @@ na úpatí neviditelná hranice. Polovina otočená o 180°, tým B na +z, tým 
   Audit teď u nízkého vyvýšení (do 1,3 m) měří od země, na kterou se seskočí: Valley PASS (nejhůř 7,4 m),
   Temple 4,7 m, Crossing 4,8 m; dosažitelná místa beze změny.
 
-**Jak se postava hýbe (od 23. 12.):** čísla pohybu jsou stejná, mění se jen to, co je vidět. Nohy běží tam, kam se běží, a tak rychle, jak se tělo posouvá (podklouznou o 6–23 % rychlosti, dřív o 38–152 %). Na místě chodidla stojí a otáčí se nejdřív hlava a trup; teprve od zhruba 40° se překročí. Na svahu, schodech a hraně stojí každá noha na svém, po schodech se běží po stupních a tělo stoupá plynule. Každá změna animace navazuje na polohu i rychlost, kterou tělo právě mělo. Do zdi se nohy zastaví a ruce ani chodidla jí neprojdou. Při pádu se nohy natáhnou k zemi a kolena dopad přijmou. Zásah od 5 životů výš tělem trhne ve směru rány. S kouzlem v ruce nohy klušou pomaleji (dřív jiná chůze z jiné sady), paže se nezměnily. Dělá to `BodyMotion` až po animátoru, na každém stroji i na serveru, protože zásahy se počítají proti kostem. Měří to `Tools/Arena/Audit Motion` (klouzání nohou, škubnutí za snímek, chodidla v zemi a nad ní), film z boku umí `MotionAudit.Film`.
+**Jak se postava hýbe (od 23. 12.):** čísla pohybu jsou stejná, mění se jen to, co je vidět. Nohy běží tam, kam se běží, a tak rychle, jak se tělo posouvá (podklouznou o 6–23 % rychlosti, dřív o 38–152 %). Na místě chodidla stojí a otáčí se nejdřív hlava a trup; teprve od zhruba 40° se překročí. Na svahu, schodech a hraně stojí každá noha na svém, po schodech se běží po stupních a tělo stoupá plynule. Každá změna animace navazuje na polohu i rychlost, kterou tělo právě mělo. Do zdi se nohy zastaví a ruce ani chodidla jí neprojdou. Při pádu se nohy natáhnou k zemi a kolena dopad přijmou. Zásah od 5 životů výš tělem trhne ve směru rány. S kouzlem v ruce nohy klušou pomaleji (dřív jiná chůze z jiné sady), paže se nezměnily. Když se hra zasekne na jediný snímek, nohy s postavou nehodí (dřív uskočily o 50–160 cm, teď nejvýš o 5–20). U nízkého soklu, na který tělo nevyjde, zůstane chodidlo na zemi, a kdo se otočí v pádu, tomu se nohy neprohodí. Dělá to `BodyMotion` až po animátoru, na každém stroji i na serveru, protože zásahy se počítají proti kostem. Měří to `Tools/Arena/Audit Motion` (klouzání nohou, škubnutí za snímek, chodidla v zemi a nad ní), film z boku umí `MotionAudit.Film`.
+
+**Jak vidíš ostatní hráče (od 23. 12.):** jejich pohyb se přehrává rovnoměrně podle času, kdy ho udělali, ne podle toho, kdy
+zpráva dorazila. Dřív každé zavlnění sítě a každý zásek na jejich počítači pohnul tělem: v klusu 5 m/s kolísala rychlost mezi 3,4 a
+6,5 m/s, u hráče s trhaným obrazem mezi 1,0 a 12,8; teď 4,9–5,1. Skok, lezení a dopad jedou ve stejné zprávě jako poloha, takže nohy
+sedí s tělem (dřív uskočily až o 57 cm). Vidíš je stejně pozadu jako dřív (kolem 0,1 s za sítí); jen hráče, kterému se hra seká, až
+o 0,07 s víc. Zásahy rozhoduje server jako předtím. Dělají to `OwnerNetworkTransform` a `MotionPlayback`, měří `Audit Playback`,
+`MotionAudit.StartSeen` a ve skutečné hře `NetMotionAudit`.
 
 **Boti a předměty (od 23. 12.):** bot se nezasekne o věci. Za zem bere jen to, kde se dá opravdu stát (ne vnitřek bloků
 ani plochu nad hlavou), z nízké terasy seskočí, a když se 2 s neposune, ukročí stranou místo dalšího poskakování. Míří,
