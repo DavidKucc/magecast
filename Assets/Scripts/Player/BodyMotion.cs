@@ -58,6 +58,7 @@ namespace MageCast
             public float Edge, EdgeV;         // what is left of the last edge it went over
             public float Over;                // lifted over an edge on its way
             public Vector3 Rel, RelRate;      // where it was drawn against the body, level, and how far that moved in the last frame
+            public float Drawn;               // how high over the body's own feet
         }
 
         class Arm
@@ -258,6 +259,7 @@ namespace MageCast
         }
         Vector3 lastGoing;
         int lastPut;
+        float lastDt, between;              // the frame before this one, and from the middle of that to the middle of this
         float turning, lastYaw;             // degrees a second the aim is swung round at
         bool standing = true;
 
@@ -272,6 +274,17 @@ namespace MageCast
             if (!ready || Off) { if (ready) foreach (Bone b in bones) b.Fresh = 3; started = false; return; }
             float dt = Time.deltaTime;
             bool dead = health != null && health.IsDead;
+            // How far things moved in the last frame is what they are expected to go on by, and this one may be longer
+            // or shorter: after one of 45 ms among those of 3 the foot was thrown out to the side at 35 m/s.
+            if (dt > 0f)
+            {
+                float k = lastDt > 0f ? dt / lastDt : 1f;
+                foreach (Bone b in bones) { b.Rate *= k; b.ShownRate *= k; b.Kick *= k; }
+                foreach (Leg l in legs) l.RelRate *= k;
+                hipsRate *= k; hipsShownRate *= k; hipsKick *= k;
+                between = lastDt > 0f ? (dt + lastDt) * 0.5f : dt;
+                lastDt = dt;
+            }
             Follow(dt);
             Smooth(dt);
 
@@ -383,7 +396,7 @@ namespace MageCast
             }
 
             // A change of speed no muscle makes is a jump in the pose, so ordinary movement is never touched.
-            float allowed = 12f + 40000f * dt * dt;                      // degrees a frame
+            float allowed = 12f + 40000f * dt * between;                      // degrees a frame
             for (int i = 0; i < bones.Length; i++)
             {
                 Bone b = bones[i];
@@ -422,7 +435,7 @@ namespace MageCast
             Vector3 at = transform.InverseTransformPoint(hips.position) - Vector3.up * anim.Lift;
             if (hipsFresh > 1) { hipsFresh--; hipsWas = hipsShown = at; hipsRate = hipsShownRate = hipsX = hipsV = Vector3.zero; return; }
             Vector3 went = at - hipsWas;
-            float most = 0.012f + 40f * dt * dt;
+            float most = 0.012f + 40f * dt * between;
             if (cut || (hipsFresh == 0 ? (went - hipsRate).magnitude > most : went.magnitude > most + hipsShownRate.magnitude * 1.5f))
             {
                 hipsX = hipsShown + hipsShownRate - at;
@@ -638,7 +651,7 @@ namespace MageCast
                 l.High += l.Away.y;
                 // Thrown by a spell the body is at full speed in one frame and the legs' clip with it: 40 cm at once.
                 Vector3 jump = Flat(l.At - transform.position) - l.Rel - l.RelRate;
-                float over = jump.magnitude - FootMost * dt * dt;
+                float over = jump.magnitude - FootMost * dt * between;
                 if (over > 0f && !landed)
                 {
                     Vector3 late = jump.normalized * -Mathf.Min(over, 0.6f);
@@ -703,7 +716,13 @@ namespace MageCast
                     l.Edge = loose ? Mathf.Min(0f, l.High + ankle * 0.1f - g) : 0f;
                     l.EdgeV = 0f;
                 }
-                else if (l.Footing) l.Edge = l.Ground - g;             // nothing under it any more: let down slowly
+                else if (l.Footing)                                    // nothing under it any more: let down slowly
+                {
+                    l.Edge = l.Ground - g;
+                    // falling past a ledge it was kept up on that, and in the air only this brings it down again
+                    float up = loose ? l.Drawn - ankle - l.High - l.Ground * onFeet : 0f;
+                    if (up > 0f) { l.Away.y += up; l.AwayV.y = 0f; l.High += up; }
+                }
                 l.Footing = any; l.Spot = spot; l.SpotAt = spotAt; l.SpotSlope = slope; l.AtWas = l.At;
                 Spring(ref l.Edge, ref l.EdgeV, 0f, 30f, 1f, dt);
                 l.Ground = g + l.Edge - Vector3.Dot(slope, goes);
@@ -953,7 +972,7 @@ namespace MageCast
             Bend(l.Upper, l.Lower, l.Foot, to);
             l.Foot.rotation = tilt * Quaternion.AngleAxis(l.AwayTurn, Vector3.up) * l.Rot;
             float lift = l.Footing || onFeet > 0f ? ToesUp(l, root) : 0f;
-            l.LastAt = l.At; l.LastHigh = l.High + lift; l.LastWay = l.Way + l.AwayTurn;
+            l.LastAt = l.At; l.LastHigh = l.High + lift; l.LastWay = l.Way + l.AwayTurn; l.Drawn = to.y + lift - root.y;
             Vector3 rel = Flat(l.At - transform.position);
             l.RelRate = rel - l.Rel; l.Rel = rel;
         }
