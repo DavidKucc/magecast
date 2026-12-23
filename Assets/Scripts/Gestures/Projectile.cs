@@ -551,13 +551,15 @@ namespace MageCast.Gestures
             {
                 Tally(ShotOutcome.Barrier);
                 Flash(at, 1.1f, 2.2f);
+                // earth shakes the ground first and breaks the wall after: whoever the wall was hiding is still
+                // hidden from this one quake (David, 23 Dec; until then it went through to them, 9.5)
+                if (IsEarth) Quake(at - heading * 0.3f, null);
                 if (authoritative)
                 {
                     PlayerNet by = owner != null ? owner.GetComponent<PlayerNet>() : null;
                     if (IsAir && tier >= 2) iceWall.Blown(velocity, tier, by, attacker, owner);
                     else iceWall.Hit(IsFire, by, attacker);
                 }
-                if (IsEarth) Quake(at - heading * 0.3f, null);
                 End();
                 return true;
             }
