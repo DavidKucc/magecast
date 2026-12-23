@@ -96,7 +96,14 @@ Všechno jsou runy — kolečko pro bariéru nahradila Uruz, aby byla celá abec
 ### Tiery
 
 Jak dobře je runa nakreslená, dává kouzlu **tier I, II nebo III** (odfláknutá / průměrná / pečlivá).
-Tier mění, **co kouzlo dělá**, ne jen kolik ubere — poškození samo se s přesností hýbe jen 0,8–1,2×.
+Tier mění, **co kouzlo dělá**, ne jen kolik ubere — poškození samo roste jen málo: **I 1,0× / II 1,1× / III 1,18×**
+(odhoz vzduchu 1,0 / 1,15 / 1,27×).
+
+**Gesto určuje jen dvě věci: které kouzlo to je a jaký má tier (David, 23. 12.).** Jak velké runu nakreslíš ani jak
+čistá je uvnitř svého tieru, nemění nic: stejné kouzlo na stejném tieru je pro všechny stejné. Do té doby velikost
+tahu násobila dosah kouzla 0,7–1,4× a čistota plynule hýbala silou (0,8–1,2×) a odhozem (0,7–1,3×). Změřeno skutečným
+tahem 105, 250 a 400 px, pokaždé čistě a sotva: plocha ohně II 1,75–3,50 m → **vždy 2,50 m**, stěna tieru II
+2,65–5,29 m → **3,78 m**, oheň III 27,4–28,6 → **28,3**, vzduch II 13,2–14,4 → **13,8 m/s**.
 
 | | I | II | III |
 |---|---|---|---|
@@ -304,8 +311,9 @@ schopnost uhýbat, takže kdo na něm kreslí, je terč; a je to plocha, na kter
 
 **Pravidla, aby to drželo:**
 
-- **Plocha nikdy nedá víc než přímý zásah.** Kdo stojí v ohni celých 5 s, dostane 15 — míň než přímých 16.
-  Platí to při každé kvalitě, protože hoření roste se silou tahu stejně jako zásah.
+- **Plocha nikdy nedá víc než přímý zásah** — kromě magmatu (celých 7 s ubere 50; výjimka,
+  kterou David 23. 12. nechal: jsou na ni potřeba dvě kouzla). Kdo stojí v ohni celých 5 s, dostane 15 — míň než přímých 16.
+  Platí to při každé kvalitě, protože hoření roste s tierem stejně jako zásah.
 - **Plochy žijí 5–6 s a každý hráč smí mít dole nejvýš dvě.** Třetí smaže tu nejstarší — aby se
   aréna za půl minuty nezměnila v kaši, kde nikdo neví, na čem stojí.
 - **Stěna, nebo zem, rozhoduje sklon povrchu.** Co míří nahoru, je zem; zbytek je stěna.
@@ -316,13 +324,18 @@ schopnost uhýbat, takže kdo na něm kreslí, je terč; a je to plocha, na kter
 - **Kombinace stačí, když se kouzlo plochy dotkne** okrajem, nemusí trefit středem.
 - **Plochy zasáhnou i toho, kdo je seslal.** Oheň pod vlastníma nohama není zadarmo.
 - **Vzdušný proud vyhodí každého jen jednou**, jinak by z plochy byla trampolína.
-- **Velikost ploch roste s velikostí glyfu** (0,7–1,4×), stejně jako velikost střely.
+- **Velikost ploch ani střel na tahu nezávisí** (od 23. 12.) — dává ji kouzlo a tier.
 - **Plocha končí na hraně toho, na čem leží.** Dopadne-li kousek od kraje platformy, je u kraje
   rovně uříznutá a nevisí do vzduchu — a kdo stojí dole pod hranou, toho nezasáhne.
 - **A končí u zdi (od 23. 12.).** Podlaha pod zdí pokračuje a plocha dřív s ní: oheň u metrové zdi pálil toho,
   kdo stál za ní, v plné síle (24,7 za 5 s, teď 0). Bariéra a ledová stěna ji neříznou — přijdou a odejdou,
-  zem zůstává *(otevřené: má bariéra zastavit i hořící plochu, která leží pod ní?)*.
-- **Kryt platí pro každý výbuch (od 23. 12.).** Splash, otřes i výbuch ohně III zastaví zeď, bariéra a kopule.
+  zem zůstává.
+- **Oheň na zemi bariéra zastaví (David, 23. 12.).** Hořící plocha, magma ani ohnivá čára nepálí toho, kdo má mezi
+  sebou a jejím středem stěnu, ani nikoho uvnitř kopule — i když hořely dřív, než bariéra vznikla. Plameny v tom místě
+  zhasnou a s koncem bariéry se vrátí; žhnoucí praskliny na zemi zůstanou vidět, jen nepálí. Dřív pálily dál: 24,7 za 5 s, teď 0. Stojí-li střed ohně na tvé straně stěny,
+  stěna nepomůže.
+- **Kryt platí pro každý výbuch (od 23. 12.).** Splash, otřes i výbuch ohně III zastaví zeď, bariéra a kopule. Ledová
+  stěna taky, i když ji ten kámen právě rozbíjí — ale jen jednou, pak už tam není.
   Výbuch ohně III dřív prošel vším: 14 životů mágovi uvnitř vlastní kopule.
 - **Vzduch do zdi odfoukne jen ty na straně, kam dopadl (od 23. 12.).** Kdo stál za zdí, toho to dřív přitáhlo
   na její zadní stranu a dostal náraz za 12.
@@ -411,6 +424,7 @@ aby stěna nikdy nebyla nechtěná.
 
 - **rychlá a křehká:** stojí hned, **první zásah jakýmkoli kouzlem ji roztříští** (i tvým — je pevná z obou
   stran), po **6 s** sama roztaje do země,
+- **jednou ochrání:** kámen ji rozbije, ale otřes z té rány za ni nepustí (David, 23. 12.; dřív 9,5 poškození a vyhození),
 - **pevná:** zastaví kouzla, lidi i pohled (runa ani jméno přes ni nejsou vidět),
 - **stojí tvůj led:** spotřebuje cooldown ledu i útočné GCD — volíš mezi útokem a krytem,
 - **velikost podle tieru:** I 2,0 × 1,7 m (kryt v podřepu), II 2,8 × 2,3 m, III 3,4 × 2,6 m,
@@ -540,9 +554,10 @@ odhodil hráče směrem od ní.
 
 ## Země (od 19. 10.)
 
-**Runa Thurisaz** (trn): stonek shora dolů, v půlce trn doprava a zpátky, dolů ke kořeni — jeden tah. Žádná
+**Runa Thurisaz** (trn): stonek shora dolů, v půlce dlouhý trn doprava a zpátky, dolů ke kořeni — jeden tah. Žádná
 jiná runa nemá čtyři čáry „dolů, šikmo doprava dolů, šikmo doleva dolů, dolů“, rozpoznávač ji mezi
-ostatními neplete, ale vychází o dost hůř než ostatní (viz Kvalita tahu). Cvičný cíl `F8`.
+ostatními neplete. Od 23. 12. je trn delší a u stonku užší (1,35 × 0,6 místo 0,95 × 0,9): konce stonku tím narostly
+a runa vychází jako ostatní (viz Kvalita tahu). Cvičný cíl `F8`.
 
 **Kámen hozený obloukem přes kryt** — chybělo kouzlo na někoho zalezlého za zdí, oheň to uměl jen
 odrazem kolem rohu. Hází se o **40° výš**, než je přímka k cíli, a takovou rychlostí, aby dopadl
@@ -556,7 +571,7 @@ jak kámen padá; v poslední třetině bliká. Vidí ho **všichni**, ve hře s
 odkloní nahoru jako každou střelu.
 
 **Otřes kolem dopadu** — na zem, do zdi, do bariéry, do ledové stěny i do člověka. Kdo je do **2 m**
-(tier III **2,8 m**, × velikost glyfu), dostane **až 55 % zásahu** (u kraje 40 % z toho), kdo byl trefen
+(tier III **2,8 m**), dostane **až 55 % zásahu** (u kraje 40 % z toho), kdo byl trefen
 přímo, dostane jen přímý zásah. Vzdálenost se měří k tělu (hitbox z kostí). **Kryt kryje jen celého:**
 stačí, aby k místu dopadu byla volně vidět nejbližší část těla, hrudník **nebo hlava** — hlava nad krytem
 to schytá (19. 10.: kámen na hraně krytu vedle hlavy dřív nedal nic, čára ke středu těla vedla zdí;
@@ -616,9 +631,8 @@ Jsou to **dvě nezávislé branky** a snadno se pletou.
 **Vzdálenost tvaru** rozhoduje, jestli to vůbec vyjde. Měří se v jednotkách, kde 1,0 znamená „tah s
 roztřesením, na které je to nakalibrované" — takže je to číslo nezávislé na tom, který tvar kreslíš.
 
-**Preciznost** rozhoduje o tieru (viz Tiery) a trochu i o síle: poškození jde plynule od **0,8×** za
-odfláknutý tah po **1,2×** za dokonalý. Hlavní odměna za dobré kreslení je to, co kouzlo na vyšším tieru
-navíc udělá, ne číslo.
+**Preciznost** rozhoduje o tieru (viz Tiery) a o ničem jiném. Odměna za dobré kreslení je to, co kouzlo na vyšším
+tieru navíc udělá. Velikost tahu nerozhoduje o ničem.
 
 **Rozpoznávač čte runu po čarách.** Tah se zjednoduší na rohy a čáry mezi nimi se porovnají **úhlem**
 s čarami každé runy. Nezáleží, odkud začneš (každá runa se zkouší z obou konců), zrcadlená runa je ale
@@ -630,9 +644,8 @@ roh se počítá jako jeden roh, cuknutí na začátku nebo na konci se zahodí.
 délek. Hotové čáry se hned kreslí **narovnané** — ve stopě i v runě nad hlavou, kterou vidí soupeř.
 
 Změřeno na stovkách strojově „ručně“ kreslených run (`Tools/Arena/Rune Recognition Bench`): pečlivě
-100 %, průměrně 96–100 %, odfláknutě 79–94 % (zbytek většinou fizzle). **Výjimka je Thurisaz (země):**
-průměrně 71 %, odfláknutě 42 % (změřeno 23. 12.; má čtyři čáry a krátký trn, který se ztratí). Kolečka
-nevyjdou nikdy, náhodné klikyháky v 8 %. Perfect dá jen pečlivá kresba.
+100 %, průměrně 97–100 %, odfláknutě 72–92 % (zbytek většinou fizzle). Nejhůř Thurisaz (země): 97 a 72 %; s krátkým
+trnem do 23. 12. to bylo 71 a 42 %. Kolečka nevyjdou nikdy, náhodné klikyháky v 9 %. Perfect dá jen pečlivá kresba.
 
 Původní $P (mračno bodů) zůstává v tréninku na `F7` pro porovnání.
 
@@ -966,6 +979,9 @@ na úpatí neviditelná hranice. Polovina otočená o 180°, tým B na +z, tým 
 plná vydrží 4 s sprintu, doplní se za 3,5 s od chvíle, kdy přestaneš (s pauzou 0,8 s). Když ji
 vyčerpáš, sprintovat jde znovu až od 30 %. Skok z běhu vpřed (i bez Shiftu) má animaci skoku z běhu. Tvrdý dopad (pád z ~3 m a víc) v pohybu je
 kotoul.
+
+**Schody:** tělo vyjde schod naráz, ale obraz i postava na něm doplynou asi za pětinu vteřiny (od 23. 12.; dřív kamera
+na každém schodu cukla). Jen na schodech a jen na tvé obrazovce: skok, vyhození, šplhání ani rampa se nezpožďují a server o tom neví.
 
 **Šplhání:** skoč proti hraně a drž směr k ní. Na cokoli, co má vršek do 1,3 m nad tvýma nohama ve
 skoku (tj. hrany do ~2,6 m), se vytáhneš za 0,7 s (ruce na hraně, podřep, vstaneš). Během šplhání nekreslíš ani neposíláš (kouzlo v

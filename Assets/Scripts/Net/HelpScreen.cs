@@ -94,7 +94,7 @@ namespace MageCast
             new SpellInfo { Rune = GestureTemplates.Uruz, Name = "BARRIER", Czech = "Uruz (síla) - bariéra",
                 Colour = new Color(1f, 0.85f, 0.4f),
                 Basics = "Zastaví kouzla z obou stran, dokud ji zásahy neprorazí. Jedna na hráče. Silný, vytrvalý kryt - " +
-                         "rychlý a křehký je ledová stěna.",
+                         "rychlý a křehký je ledová stěna. Oheň na zemi za stěnou ani pod kopulí nepálí.",
                 I = "stěna na " + SpellTiers.WallSeconds + " s",
                 II = "větší stěna, vydrží víc",
                 III = "kopule kolem tebe na " + SpellTiers.DomeSeconds + " s, chodí s tebou, tvoje kouzla pouští ven, cizí zastaví" },
@@ -138,7 +138,8 @@ namespace MageCast
             "Špatně nakreslená runa nevyjde (FIZZLE) a další jde začít až po 0,5 s. Krátké cuknutí kreslení zruší.\n\n" +
             "<b>Tiery</b>\n" +
             "Podle toho, jak přesně runu nakreslíš, dostane kouzlo tier I, II nebo III. Tier mění, co kouzlo dělá " +
-            "(viz Kouzla); poškození samo se hýbe jen 0,8-1,2x.\n" +
+            "(viz Kouzla); poškození samo roste jen málo (II " + SpellTiers.Power[2].ToString("0.0#") + "x, III " + SpellTiers.Power[3].ToString("0.0#") + "x). " +
+            "Na velikosti runy nezáleží.\n" +
             "Tier I je holé kouzlo: žádná plocha, žádný odraz, žádná kombinace - ale letí rychleji a oheň s ledem " +
             "při dopadu mimo člověka zraní okolí (splash).\n" +
             "Cooldown: stejný prvek jde vytvořit znovu až " + SpellTiers.ElementCooldown + " s po minulém odeslání. " +

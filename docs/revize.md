@@ -2,7 +2,7 @@
 
 Celá hra od A do Z: fyzika kouzel, pohyb, hitboxy a síť, textury a výkon, balanc, zábava. Čísla jsou nově
 změřená, ne opsaná z MECHANIKA.md. Měřidla zůstala v projektu (`Tools/Arena/…`) a jdou pustit znovu.
-Pracovní větev `revize`, nic není pushnuté ani na webu.
+Stav před odpověďmi na otázky; co se podle nich změnilo, je v části Rozhodnuto.
 
 **Nejdůležitější tři věci**
 
@@ -10,7 +10,7 @@ Pracovní větev `revize`, nic není pushnuté ani na webu.
 2. Připojený hráč vidí soupeře o 0,14 s pozadu, takže přesně mířená střela na běžícího většinou mine. Polovinu
    z toho dělá jedno nastavení. Návrh 5.
 3. Skutečné tahy myší jsou tak malé, že **89 % kouzel má jen 0,7× velikost**, kterou uvádí dokument. Boti mají
-   1,0×. Otázka 1.
+   1,0×. Rozhodnuto: velikost tahu už nerozhoduje o ničem.
 
 ## Co je prověřené
 
@@ -162,21 +162,27 @@ nad 100 px/m, snímek s 5 boty pod 7,7 ms.
 Hráč: trénink a prázdné lobby hrají hru, která existuje. Protihra: stejná jako proti lidem. Riziko: boti budou otravní na nízké
 dovednosti, proto až od 40 %. Poznáme podle: podíl víru a skoku v jejich kouzlech, kolik ze 156 míst na Ruins, kam se dá jen šplhat, dosáhnou (dnes 0).
 
-## Co mám rozhodnout já (David)
+## Rozhodnuto (David, 23. 12.)
 
-1. **Velikost kouzel:** mám nastavit 100 % na tvůj skutečný tah (105 px místo 250)? Kouzla budou o 43 % větší než dnes a stejná
-   jako u botů. Doporučuju ano, je to jedno číslo.
-2. **Runa země:** upravit tvar (delší trn), nebo jí dát větší toleranci? Doporučuju delší trn.
-3. **Hořící plocha pod bariérou:** má bariéra zastavit i oheň, který leží na zemi? Teď projde (24,7 za 5 s).
-4. **Otřes přes ledovou stěnu:** kámen stěnu rozbije a zraní toho za ní (9,5). Nechat, nebo má stěna jednou ochránit?
-5. **Magma** dá 50 za 7 s, víc než přímý zásah. Výjimka z pravidla, nebo ubrat?
-6. **Kamera na schodech:** vyhladit poskoky o 0,3–0,4 m?
-7. Vlastní vzdušná plocha tě pořád vyhodí na 4 m stejně jako skok. Nechat obojí?
+| Otázka | Rozhodnutí | Před | Po |
+|---|---|---|---|
+| 1. Velikost kouzel podle tahu | Nechce ji vůbec: **gesto určuje jen kouzlo a tier** | plocha ohně II 1,75–3,50 m, stěna II 2,65–5,29 m, vzduch II 13,2–14,4 m/s | 2,50 m, 3,78 m, 13,8 m/s, vždy |
+| 2. Runa země | Delší trn | průměrná ruka 71 %, odfláknutá 42 % | 97 %, 72 % |
+| 3. Oheň na zemi a bariéra | Zastaví ho (hořící plocha, magma, ohnivá čára) | 24,7 za 5 s za stěnou, 9,0 za 2 s v kopuli | 0 a 0 |
+| 4. Otřes přes ledovou stěnu | Stěna jednou ochrání | 9,5 poškození, 0,12 m | 0 a 0 |
+| 5. Magma | Neubírat; je to zapsaná výjimka | 50 za 7 s | 50 za 7 s |
+| 6. Kamera na schodech | Vyhladit | 0,10–0,19 m za snímek, na mapách až 0,40 | 0,06–0,08 m |
+| 7. Vlastní vzdušná plocha | Vyhazuje dál na 4 m | – | beze změny |
+
+Návrhy 1–10 schválené nejsou a nic z nich v kódu není.
+
+Kouzla nakreslená běžným tahem jsou teď o 43 % větší než dřív (89 % jich mělo 0,7×) a stejná jako u botů. Poškození,
+ze kterého vycházejí tabulky, se nezměnilo: tier má pevné číslo, které dřív dával střed jeho rozsahu.
 
 ## Závěrečné kontroly
 
-- `Audit Spells` nad konečným kódem: 263 ok, 0 chyb (před opravami 227 ok, 37 chyb). Otázky 3 a 4 v něm jsou jako
-  informace, ne jako chyba. `Audit Hitboxes`: 0 z 1 472.
+- `Audit Spells` nad konečným kódem: 263 ok, 0 chyb (před opravami 227 ok, 37 chyb). Otázky 3 a 4 v něm byly jako
+  informace; od rozhodnutí jsou to kontroly. `Audit Hitboxes`: 0 z 1 472.
 - `Audit Movement`, `Audit Walking` (5 map), audity krytí Temple / Crossing / Valley / Ruins / Layout: v pořádku.
 - `Audit Overlaps`: 0 na všech mapách. `Test Rune Set`: všech 6 run drží.
 - Konzole Unity po všech auditech: 0 chyb.
