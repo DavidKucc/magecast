@@ -1029,7 +1029,7 @@ namespace MageCast.Gestures
             else
             {
                 Renderer r = GetComponent<Renderer>();
-                if (r != null) { r.enabled = true; r.material = RuntimeMaterials.Emissive(WaterColour, 1.8f); }
+                if (r != null) { r.enabled = true; Destroy(r.sharedMaterial); r.material = RuntimeMaterials.Emissive(WaterColour, 1.8f); }
                 FlashAt(transform.position, WaterColour, 1f, 1.5f);
             }
         }
@@ -1472,6 +1472,10 @@ namespace MageCast.Gestures
         void OnDestroy()
         {
             Live.Remove(this);
+            // Its own material goes with it: Unity keeps one made at run time until the scene is unloaded, and at
+            // two or three a cast a match left behind a hundred and forty a minute (23 Dec).
+            Renderer body = GetComponent<Renderer>();
+            if (body != null) Destroy(body.sharedMaterial);
             if (landing != null) Destroy(landing.gameObject);
             // the flying effect fades where it is rather than blinking out with the projectile
             SpellFx.Release(fx);
@@ -1520,6 +1524,12 @@ namespace MageCast.Gestures
             float t = age / life;
             transform.localScale = fullSize * Mathf.Lerp(0.15f, 1f, t);
             if (age >= life) Destroy(gameObject);
+        }
+
+        void OnDestroy()
+        {
+            Renderer r = GetComponent<Renderer>();
+            if (r != null) Destroy(r.sharedMaterial);
         }
     }
 }

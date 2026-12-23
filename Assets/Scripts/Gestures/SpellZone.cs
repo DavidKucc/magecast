@@ -573,6 +573,7 @@ namespace MageCast.Gestures
             if (fx != null && remaining > 0.3f) fx.Fade();
             MeshFilter f = GetComponent<MeshFilter>();
             if (f != null && f.sharedMesh != null) Destroy(f.sharedMesh);
+            if (material != null) Destroy(material);
         }
 
         void Update()

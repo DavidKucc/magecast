@@ -57,6 +57,11 @@ namespace MageCast.Gestures
             return p;
         }
 
+        void OnDestroy()
+        {
+            if (material != null) Destroy(material);
+        }
+
         void Update()
         {
             remaining -= Time.deltaTime;

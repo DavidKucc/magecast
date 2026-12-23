@@ -363,6 +363,8 @@ namespace MageCast.Gestures
         {
             all.Remove(this);
             if (ribbon != null) Destroy(ribbon);
+            if (ring != null) Destroy(ring.sharedMaterial);
+            if (dust != null) Destroy(dust.GetComponent<ParticleSystemRenderer>().sharedMaterial);
             if (ribbonMesh != null) Destroy(ribbonMesh);
         }
     }

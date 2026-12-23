@@ -59,6 +59,11 @@ namespace MageCast.Gestures
             }
         }
 
+        void OnDestroy()
+        {
+            if (line != null) Destroy(line.sharedMaterial);
+        }
+
         void Update()
         {
             age += Time.deltaTime;

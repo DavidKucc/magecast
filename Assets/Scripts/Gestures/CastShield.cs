@@ -393,6 +393,7 @@ namespace MageCast.Gestures
         void OnDestroy()
         {
             if (wall != null) Destroy(wall);
+            if (material != null) Destroy(material);
             if (floorRing != null && remaining > 0.3f) floorRing.Fade();
             CastShield current;
             if (byOwner.TryGetValue(owner, out current) && current == this) byOwner.Remove(owner);

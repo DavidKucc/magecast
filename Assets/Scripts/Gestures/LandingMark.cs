@@ -60,6 +60,11 @@ namespace MageCast.Gestures
             }
         }
 
+        void OnDestroy()
+        {
+            foreach (LineRenderer lr in GetComponentsInChildren<LineRenderer>()) Destroy(lr.sharedMaterial);
+        }
+
         void Update()
         {
             left -= Time.deltaTime;
