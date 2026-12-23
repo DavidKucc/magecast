@@ -449,6 +449,7 @@ namespace MageCast
             external = Vector3.zero;
             tossed = false;
             walking = false;
+            StepBehind = 0f;
             IsClimbing = false;
             Stamina = 1f;
             Winded = false;
@@ -467,8 +468,40 @@ namespace MageCast
             if (cam == null) cam = FindObjectOfType<ThirdPersonCamera>();
         }
 
+        /// <summary>
+        /// How far the body is above what is shown of it, metres: a stair lifts the capsule its whole height in one
+        /// frame, and the view with it -- 0.3-0.4 m, a jolt at every step (measured, 23 Dec). The camera and the
+        /// figure stay behind by this much and catch up in about a fifth of a second. Only steps, and only for the
+        /// one looking: jumps, throws, climbs and teleports go as they are, and a server or anybody else's screen
+        /// knows nothing of it.
+        /// </summary>
+        public float StepBehind { get; private set; }
+
+        const float StepCatchUp = 15f;       // per second, exponential
+        const float StepBehindMax = 0.5f;
+
+        /// <summary>
+        /// Whatever a walking body went up or down beyond what the ground under it slopes is a step. The capsule's
+        /// round bottom takes a stair in two or three frames, so there is no one jump to look for; and on a ramp the
+        /// ground says as much as the body does, and nothing is held back.
+        /// </summary>
+        void EaseStep(Vector3 from, Vector3 moved)
+        {
+            if (IsBot || !IsLocallyControlled || Mathf.Abs(moved.y) < 0.001f) return;
+            Vector3 up = Vector3.up;
+            float nearest = float.MaxValue;
+            foreach (RaycastHit h in Physics.RaycastAll(from + Vector3.up * 0.6f, Vector3.down, 0.8f + cc.stepOffset, ~0,
+                                                        QueryTriggerInteraction.Ignore))
+                if (h.distance < nearest && Solid(h.collider)) { nearest = h.distance; up = h.normal; }
+            float slope = up.y > 0.6f ? -(up.x * moved.x + up.z * moved.z) / up.y : 0f;
+            StepBehind = Mathf.Clamp(StepBehind + moved.y - slope, -StepBehindMax, StepBehindMax);
+        }
+
         void Update()
         {
+            StepBehind *= Mathf.Exp(-StepCatchUp * Time.deltaTime);
+            if (Mathf.Abs(StepBehind) < 0.001f) StepBehind = 0f;
+
             // switched off while dead, and a disabled controller must not be asked to move
             if (!cc.enabled) return;
 
@@ -568,7 +601,9 @@ namespace MageCast
             velocity.y += gravity * Time.deltaTime;
             Vector3 step = velocity + external;
             step.y = (before + velocity.y) * 0.5f + external.y;
+            Vector3 stood = transform.position;
             CollisionFlags touched = cc.Move(step * Time.deltaTime);
+            if (walking && !jumpReady && !tossed) EaseStep(stood, transform.position - stood);
             // Head against something: the way up ends there. Left alone, the body hung under a ceiling until
             // gravity had used up the rest of the throw -- over half a second after a leap.
             if ((touched & CollisionFlags.Above) != 0)

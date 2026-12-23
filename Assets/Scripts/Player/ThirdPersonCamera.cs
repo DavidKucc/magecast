@@ -52,6 +52,7 @@ namespace MageCast
         public Vector3 AimDirection { get { return transform.forward; } }
 
         float currentDistance;
+        PlayerMotor body;            // the target's, for the steps it has just taken
 
         // ---- a jolt when the ground is hit close by (an earth landing)
         static ThirdPersonCamera active;
@@ -93,6 +94,7 @@ namespace MageCast
         public void SetTarget(Transform newTarget, float yaw)
         {
             target = newTarget;
+            body = null;
             Yaw = yaw;
             Pitch = 0f;
             currentDistance = distance;
@@ -130,7 +132,10 @@ namespace MageCast
             Quaternion rot = Quaternion.Euler(Pitch, Yaw, 0f);
             if (!GameInput.Blocked && Input.GetMouseButtonDown(2)) LeftShoulder = !LeftShoulder;
             side = Mathf.MoveTowards(side, LeftShoulder ? -1f : 1f, SideSwapSpeed * Time.deltaTime);
-            Vector3 pivot = target.position + Vector3.up * pivotHeight + rot * Vector3.right * (shoulderOffset * side);
+            // a stair lifts the body in one frame; the view follows it up (PlayerMotor.StepBehind)
+            if (body == null) body = target.GetComponent<PlayerMotor>();
+            float height = pivotHeight - (body != null ? body.StepBehind : 0f);
+            Vector3 pivot = target.position + Vector3.up * height + rot * Vector3.right * (shoulderOffset * side);
             Vector3 back = rot * Vector3.back;
 
             // Spring arm. The blockout is dense by design, so without this the camera would spend

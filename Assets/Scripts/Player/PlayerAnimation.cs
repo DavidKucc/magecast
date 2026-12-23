@@ -308,7 +308,8 @@ namespace MageCast
                 body.SetPositionAndRotation(climbBase, climbFacing);
                 return;
             }
-            float lift = EdgeLift();
+            // on a stair the figure catches up with the capsule together with the view, or it would hop in it
+            float lift = EdgeLift() - motor.StepBehind;
             if (bodyRelease >= 1f) { body.localPosition = bodyHome + Vector3.up * lift; return; }
             bodyRelease = Mathf.Min(1f, bodyRelease + Time.deltaTime / 0.15f);
             Vector3 home = transform.TransformPoint(bodyHome + Vector3.up * lift);
