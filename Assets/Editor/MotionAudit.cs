@@ -122,7 +122,7 @@ namespace MageCast.EditorTools
                 case "hit": Hits(); break;
                 case "cast": AsBot(Casts); break;
                 case "climb": Climbs(); break;
-                case "stairs": Risers(); break;
+                case "stairs": Risers(); Kerbs(); break;
             }
         }
 
@@ -727,6 +727,37 @@ namespace MageCast.EditorTools
                     Say((sprint ? "sprinting " : "jogging ") + (up ? "up" : "down") + " stairs, 10 runs", "a foot is in the front of a stair in " + N1(100f * bad / Mathf.Max(1, frames)) + " % of the frames, "
                         + N1(sum / Mathf.Max(1, bad) * 100f) + " cm on average, " + N1(deepest * 100f) + " cm at most (" + where + ")");
                 }
+        }
+
+        /// <summary>
+        /// Into the corner between something low and a wall, facing four ways and stopping in eight phases of the step:
+        /// is a foot flung up on it. A bot backing off into such a corner had one jump by 23 cm (23 Dec 2026).
+        /// </summary>
+        static void Kerbs()
+        {
+            foreach (float high in new[] { 0.2f, 0.3f, 0.45f, 0.8f })
+            {
+                float snap = 0f, top = 0f; string where = "";
+                for (int k = 0; k < 32; k++)
+                {
+                    float yaw = 90f * (k / 8), worst = 0f;
+                    Clear(); film.Clear();
+                    Box(high < 0.4f ? 2.2f : 2.44f, high * 0.5f, 6f, 4f, high, 20f);
+                    Box(0f, 0.8f, 7f, 12f, 1.6f, 1f);
+                    Put(0f, 4f, yaw); Step(20);
+                    Vector3 way = Quaternion.Euler(0f, -yaw, 0f) * new Vector3(high < 0.4f ? 0f : 0.35f, 0f, 1f);
+                    Press(way.x, way.z); Step(10 + k % 8 * 3); Go(0.5f); Press(0f, 0f); Go(0.6f);
+                    for (int s = 0; s < 2; s++)
+                    {
+                        int at; float v = Snap(LF + s, 0, film.Count, out at);
+                        worst = Mathf.Max(worst, v);
+                        if (v > snap) { snap = v; where = (s == 0 ? "left" : "right") + ", facing " + yaw + ", run " + k % 8 + " frame " + at; }
+                        top = Mathf.Max(top, film[film.Count - 1].P[LF + s].y - film[film.Count - 1].Root.y - soleFoot);
+                    }
+                    if (worst > 14f) Snaps(0, film.Count);                 // the close-up goes in Library/MotionSnaps.txt
+                }
+                Say("into the corner of a " + high + " m block and a wall, 32 runs", "a foot snaps by " + N1(snap) + " cm at most (" + where + "), stands " + N1(top * 100f) + " cm up at the end");
+            }
         }
 
         static void Stairs()

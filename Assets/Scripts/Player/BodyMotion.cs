@@ -57,6 +57,8 @@ namespace MageCast
             public float Swing;               // 0 = it stays where it is and carries the body, 1 = on its way forward
             public float Edge, EdgeV;         // what is left of the last edge it went over
             public float Over;                // lifted over an edge on its way
+            public float WayWas, Late, LateV; // the height of the way under it, and what of a jump in that is not gone over yet
+            public bool Moving;               // it was on the move in the last frame
             public Vector3 Rel, RelRate;      // where it was drawn against the body, level, and how far that moved in the last frame
             public float Drawn;               // how high over the body's own feet
         }
@@ -691,7 +693,18 @@ namespace MageCast
             foreach (Leg l in legs)
             {
                 float g, rise = 0f, mean = 0f; Vector3 n;
-                if (move) mean = Mean(Vector3.Dot(l.At - root, lineWay), out rise) - root.y;
+                if (move)
+                {
+                    float way = Mean(Vector3.Dot(l.At - root, lineWay), out rise);
+                    mean = way - root.y;
+                    // Getting up on a plinth the body is over the floor until that is too far down to be found, and the
+                    // way is up on the plinth at once: 40 cm in a frame, and a foot on its way with it. As with the hips.
+                    float jump = l.Moving ? way - (l.WayWas + rise * Vector3.Dot(l.At - l.AtWas, lineWay)) : 0f;
+                    if (Mathf.Abs(jump) > 0.015f) l.Late -= jump;
+                    l.WayWas = way;
+                }
+                else l.Late = l.LateV = 0f;
+                Spring(ref l.Late, ref l.LateV, 0f, 25f, 1f, dt);
                 // what it is on, or on its way the stair it is going to land on: where it will be in a moment
                 Vector3 goes = l.Goes * (0.1f * Mathf.Clamp01(l.Swing * 3f)), spotAt = l.At + goes;
                 // a foot that stands stays on the stair it is on, though its toes may reach over the next
@@ -709,6 +722,8 @@ namespace MageCast
                 {
                     float jump = spot - (l.Spot + Vector3.Dot((l.SpotSlope + slope) * 0.5f, spotAt - l.SpotAt));
                     if (Mathf.Abs(jump) > 0.015f) l.Edge -= jump;
+                    // stopping, it goes on from the height it had: swung over a step it was on the slope and not on that
+                    if (!move && l.Moving) { l.Edge = l.Ground - g; l.EdgeV = 0f; }
                 }
                 else if (any)
                 {
@@ -723,6 +738,7 @@ namespace MageCast
                     float up = loose ? l.Drawn - ankle - l.High - l.Ground * onFeet : 0f;
                     if (up > 0f) { l.Away.y += up; l.AwayV.y = 0f; l.High += up; }
                 }
+                l.Moving = move;
                 l.Footing = any; l.Spot = spot; l.SpotAt = spotAt; l.SpotSlope = slope; l.AtWas = l.At;
                 Spring(ref l.Edge, ref l.EdgeV, 0f, 30f, 1f, dt);
                 l.Ground = g + l.Edge - Vector3.Dot(slope, goes);
@@ -730,7 +746,7 @@ namespace MageCast
                 {
                     // On its way forward a foot does not go up and down with every stair it passes: it goes along the
                     // stairs as if they were a slope, and is on the stair itself by the time it stops on it.
-                    l.Ground = Mathf.Lerp(l.Ground, mean + boot, l.Swing);
+                    l.Ground = Mathf.Lerp(l.Ground, mean + boot + l.Late, l.Swing);
                     // and over the edges in between, from a little before each of them
                     float here, over = 0f; Vector3 up;
                     if (l.Swing > 0f && Footing(l, l.At + l.Goes * 0.04f, root.y + mean, float.NaN, out here, out up))
@@ -808,7 +824,8 @@ namespace MageCast
 
         // The ground along the way the body is going, from behind it to ahead of it: heights at points a quarter of a
         // metre apart that stay where they are in the world, so what is read off them does not jump as the body goes.
-        const float LineGap = 0.25f, LineFar = 1.25f, StepMost = 0.42f;
+        const float LineGap = 0.25f, LineFar = 1.25f;
+        const float StepMost = 0.39f;                    // the body itself takes 0.4 m from the floor, and stands 0.03 m over it
         readonly float[] line = new float[11];
         Vector3 lineWay = Vector3.forward;
         float lineFrom;
@@ -919,16 +936,26 @@ namespace MageCast
         /// </summary>
         bool Footing(Leg l, Vector3 at, float level, float stays, out float over, out Vector3 normal)
         {
-            bool any = Floor(at, level, out over, out normal);
+            bool any = Floor(at, level, out over, out normal, Highest(at));
             float a = (l.Way + l.AwayTurn) * Mathf.Deg2Rad;
             Vector3 toes = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * 0.15f;      // the ball, not the tip: nobody stands on that
             float g; Vector3 n;
             if (any && Mathf.Abs(over - stays) < 0.06f) return true;
-            if (!Floor(at + toes, level, out g, out n)) return any;
+            if (!Floor(at + toes, level, out g, out n, Highest(at + toes))) return any;
             if (Mathf.Abs(g - stays) < 0.06f) { over = g; normal = n; return true; }
             float plane = any ? over - (normal.x * toes.x + normal.z * toes.z) / normal.y : -Reach;      // the same slope carried on
             if (g - plane > 0.05f) { over = any ? Mathf.Max(over, g) : g; normal = n; }
             return any || g - plane > 0.05f;
+        }
+
+        /// <summary>
+        /// On its feet it does not step up on what the body itself cannot: a foot was put up on a 0.45 m plinth the body
+        /// stood beside. Measured from the way it is going, which on stairs rises with them.
+        /// </summary>
+        float Highest(Vector3 at)
+        {
+            if (loose) return float.MaxValue;
+            return StepMost + (standing ? body.position.y : LineAt(Vector3.Dot(at - body.position, lineWay)));
         }
 
         static float LegLength(Leg l)
@@ -938,7 +965,7 @@ namespace MageCast
         }
 
         /// <summary>What a foot would stand on there: the highest thing within a step of the body's own feet.</summary>
-        bool Floor(Vector3 at, float level, out float over, out Vector3 normal)
+        bool Floor(Vector3 at, float level, out float over, out Vector3 normal, float highest = float.MaxValue)
         {
             over = 0f; normal = Vector3.up;
             int n = Physics.RaycastNonAlloc(new Vector3(at.x, level + Reach + 0.1f, at.z), Vector3.down, under, 2f * Reach + 0.1f, ~0,
@@ -947,7 +974,7 @@ namespace MageCast
             for (int i = 0; i < n; i++)
             {
                 RaycastHit h = under[i];
-                if (h.normal.y < 0.55f || (any && h.point.y - level <= over)) continue;
+                if (h.normal.y < 0.55f || h.point.y > highest || (any && h.point.y - level <= over)) continue;
                 if (h.collider.transform.IsChildOf(transform) || h.collider.GetComponentInParent<PlayerMotor>() != null) continue;
                 over = h.point.y - level; normal = h.normal; any = true;
             }
