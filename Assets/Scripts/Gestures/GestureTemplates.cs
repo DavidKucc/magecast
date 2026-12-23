@@ -72,9 +72,12 @@ namespace MageCast.Gestures
                 return new[] { new Vector2(-0.6f, -1f), new Vector2(-0.6f, 1f), new Vector2(0.6f, 0.4f),
                                new Vector2(0.6f, -1f) };
 
-            if (name == Thurisaz)                     // stem with a thorn: down, out to the point, back, down
-                return new[] { new Vector2(-0.4f, 1f), new Vector2(-0.4f, 0.45f), new Vector2(0.55f, 0f),
-                               new Vector2(-0.4f, -0.45f), new Vector2(-0.4f, -1f) };
+            // Stem with a thorn: down, out to the point, back, down. The thorn is long and narrow at the foot (23 Dec):
+            // with a stubby one (0.95 out, 0.9 across) the two ends of the stem were so short that a hand's wobble
+            // turned them, and an average hand made nothing 28 times in 100 -- now 3, like the other runes.
+            if (name == Thurisaz)
+                return new[] { new Vector2(-0.65f, 1f), new Vector2(-0.65f, 0.3f), new Vector2(0.7f, 0f),
+                               new Vector2(-0.65f, -0.3f), new Vector2(-0.65f, -1f) };
 
             return null;
         }
