@@ -448,16 +448,17 @@ namespace MageCast.Gestures
             // drawing cursor is integrated from raw deltas instead. That also gives drawing its own
             // sensitivity, which a value tuned for flicking the camera would ruin.
             Vector2 delta = new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * drawSensitivity;
+            // The rune is read as the hand drew it, past the edge of the screen too; only its line stops there.
+            // Stopping the cursor itself squashed a big rune against the edge and took its tier (23 Dec 2026).
             cursor += delta;
-            cursor.x = Mathf.Clamp(cursor.x, 8f, Screen.width - 8f);
-            cursor.y = Mathf.Clamp(cursor.y, 8f, Screen.height - 8f);
 
             if (stroke.Count == 0 || Vector2.Distance(stroke[stroke.Count - 1], cursor) >= minPointSpacing)
             {
                 if (stroke.Count > 0) strokeLength += Vector2.Distance(stroke[stroke.Count - 1], cursor);
                 stroke.Add(cursor);
-                trail.Push(cursor);
-                if (Networked) net.OwnerStrokePoint(Shared(cursor));
+                Vector2 seen = new Vector2(Mathf.Clamp(cursor.x, 8f, Screen.width - 8f), Mathf.Clamp(cursor.y, 8f, Screen.height - 8f));
+                trail.Push(seen);
+                if (Networked) net.OwnerStrokePoint(Shared(seen));
                 UpdatePreview();
             }
         }
