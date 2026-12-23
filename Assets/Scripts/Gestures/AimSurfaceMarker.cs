@@ -207,7 +207,7 @@ namespace MageCast.Gestures
                 {
                     DrawReach(hit.point, spell.zoneRadius * scale, spell.colour);
                     if (fire && tier >= 3)
-                        DrawRing(ring2, hit.point, Vector3.up, SpellTiers.ExplosionRadius, blast);
+                        DrawRing(ring2, hit.point, Vector3.up, SpellTiers.ExplosionRadius * scale, blast);
                 }
                 else if (lightning && tier >= 2)
                     DrawReach(hit.point, SpellTiers.ShockRadius * scale, spell.colour);
