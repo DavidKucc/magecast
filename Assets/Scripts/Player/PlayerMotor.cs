@@ -578,6 +578,8 @@ namespace MageCast
             }
             CheckSlam(touched);
 
+            StayInside();
+
             // exponential bleed-off, framerate independent
             external *= Mathf.Exp(-externalDamping * Time.deltaTime);
             if (external.sqrMagnitude < 0.01f) external = Vector3.zero;
@@ -676,6 +678,7 @@ namespace MageCast
             Vector3 up = new Vector3(feet.x, top.point.y + 0.05f, feet.z);
             Vector3 land = new Vector3(wall.point.x, top.point.y + 0.05f, wall.point.z) + into * (r + 0.15f);
             if (Blocked(up) || Blocked(land)) return false;
+            if (World.MapEdge.Beyond(land, 0f)) return false;      // the top of an outer wall leads nowhere
 
             RaycastHit floor;
             ClimbFloor = Cast(feet + Vector3.up * 0.1f, Vector3.down, 4f, out floor) ? floor.point.y : feet.y - 1f;
@@ -689,6 +692,17 @@ namespace MageCast
             velocity = Vector3.zero;
             external = Vector3.zero;
             return true;
+        }
+
+        /// <summary>Over an outer wall there is nothing: held at its inner face, however high the leap (World.MapEdge).</summary>
+        void StayInside()
+        {
+            Vector3 held = transform.position;
+            if (!World.MapEdge.Hold(ref held, cc.radius)) return;
+            Vector3 back = held - transform.position;
+            cc.Move(back);
+            if (back.x * velocity.x < 0f) velocity.x = 0f;
+            if (back.z * velocity.z < 0f) velocity.z = 0f;
         }
 
         /// <summary>Straight up the face first, then over the edge -- the capsule never cuts the corner.</summary>

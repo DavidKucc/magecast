@@ -198,6 +198,11 @@ namespace MageCast
 
         void Update()
         {
+            // Out of the world, however it came about: down, credited to nobody, and back at a spawn like after
+            // any other death -- there was no way back from a fall like that at all.
+            if (IsSpawned && IsServer && !health.IsDead && transform.position.y < World.MapEdge.Bottom)
+                health.TakeDamage(health.Max * 10f);
+
             if (!IsSpawned || !IsOwner) return;
 
             // NetworkVariables only send when the value actually changes, so writing every frame is free
