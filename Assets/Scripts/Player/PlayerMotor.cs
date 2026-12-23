@@ -562,7 +562,15 @@ namespace MageCast
             velocity.y += gravity * Time.deltaTime;
             Vector3 step = velocity + external;
             step.y = (before + velocity.y) * 0.5f + external.y;
-            CheckSlam(cc.Move(step * Time.deltaTime));
+            CollisionFlags touched = cc.Move(step * Time.deltaTime);
+            // Head against something: the way up ends there. Left alone, the body hung under a ceiling until
+            // gravity had used up the rest of the throw -- over half a second after a leap.
+            if ((touched & CollisionFlags.Above) != 0)
+            {
+                if (velocity.y > 0f) velocity.y = 0f;
+                if (external.y > 0f) external.y = 0f;
+            }
+            CheckSlam(touched);
 
             // exponential bleed-off, framerate independent
             external *= Mathf.Exp(-externalDamping * Time.deltaTime);
