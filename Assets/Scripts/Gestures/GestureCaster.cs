@@ -1359,10 +1359,14 @@ namespace MageCast.Gestures
 
                 // Planted on the ground rather than floating at chest height, so it is cover you can
                 // crouch behind and not a hovering pane with a gap underneath.
+                // On the floor you stand on: looked for from under whatever is overhead (from 3 m up, a
+                // barrier cast under a bridge stood on the bridge) and through people (it stood on the head of
+                // somebody who was where it went, 1.9 m up, and both were hit under it).
                 Vector3 at = data.Feet + flat * spell.barrierDistance;
-                RaycastHit hit;
-                if (Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out hit, 8f, ~0, QueryTriggerInteraction.Ignore))
-                    at = hit.point;
+                float overhead = Overhead(at + Vector3.up, 2f);
+                Vector3 ground, up;
+                Collider under;
+                if (GroundBelow(at + Vector3.up * (1f + overhead), 8f, out ground, out up, out under)) at = ground;
 
                 // Every machine plants its own, and every one is solid: the server's stops the real
                 // shots, the rest stop the copies, so what you see blocked is what was blocked.
@@ -1481,6 +1485,20 @@ namespace MageCast.Gestures
                 || n.y <= Projectile.FloorNormal || Mathf.Abs(ground.y - feet.y) > 1.5f) return false;
             spot = ground;
             return true;
+        }
+
+        /// <summary>How far up it is clear from <paramref name="from"/>, at most <paramref name="most"/>, looking through people and spells.</summary>
+        static float Overhead(Vector3 from, float most)
+        {
+            float clear = most;
+            foreach (RaycastHit h in Physics.RaycastAll(from, Vector3.up, most, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Collider c = h.collider;
+                if (c.GetComponentInParent<Combat.Health>() != null || c.GetComponentInParent<PlayerMotor>() != null
+                    || c.GetComponentInParent<CastShield>() != null || c.GetComponentInParent<IceWall>() != null) continue;
+                clear = Mathf.Min(clear, h.distance - 0.05f);
+            }
+            return Mathf.Max(0f, clear);
         }
 
         /// <summary>The map straight down from <paramref name="from"/>, looking through people and spells.</summary>
