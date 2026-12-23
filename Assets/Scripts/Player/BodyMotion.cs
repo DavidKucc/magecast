@@ -200,9 +200,11 @@ namespace MageCast
             Vector3 at = transform.position;
             Vector3 moved = at - lastAt;
             lastAt = at;
-            if (!started || moved.sqrMagnitude > 2.25f)      // the first frame, a respawn, a teleport
+            int put = net != null ? net.TimesPut : 0;
+            if (!started || put != lastPut || moved.sqrMagnitude > 2.25f)      // the first frame, a respawn, a teleport
             {
                 started = true;
+                lastPut = put;
                 going = push = Vector3.zero;
                 foreach (Leg l in legs)
                 {
@@ -255,6 +257,7 @@ namespace MageCast
             dip = Mathf.Clamp(dip, -0.02f, 0.24f);
         }
         Vector3 lastGoing;
+        int lastPut;
         float turning, lastYaw;             // degrees a second the aim is swung round at
         bool standing = true;
 
@@ -296,7 +299,7 @@ namespace MageCast
             }
             // over the figure as it hangs now: for a climb it hangs a body's height elsewhere, and is put back at the end
             else if (handBack) foreach (Leg l in legs) l.LastHigh = l.LastAt.y - root.y - ankle;
-            loose = anim.Airborne || Loose(dt);
+            loose = anim.Airborne || (net != null && net.IsRemote ? net.ShownLoose : Loose(dt));
             Quaternion headWas = head.rotation;
             float speed = going.magnitude;
             standing = !anim.Airborne && !ownFeet && speed < (standing ? 0.55f : 0.3f);
@@ -737,7 +740,8 @@ namespace MageCast
             }
             // what of it was not to be expected from where they were going is gone over in time, like the edges above
             float at = root.y + want, fell = transform.position.y - capsuleWas;
-            if (!hipsHeld || Mathf.Abs(fell) > 0.45f) { hipsEdge = hipsHeld ? 0f : hipsDrop - want; hipsRises = 0f; }      // just come, or put elsewhere
+            bool anew = !hipsHeld || Mathf.Abs(fell) > 0.45f;
+            if (anew) { hipsEdge = hipsHeld ? 0f : hipsDrop - want; hipsRises = 0f; }      // just come, or put elsewhere
             else if (loose && !hipsAir && fell < 0f && hipsRises * dt > fell)
             {
                 // off an edge: the capsule falls at full speed from the first frame, the hips go on as they went and catch up
@@ -750,15 +754,20 @@ namespace MageCast
             hipsEdge = Mathf.Clamp(hipsEdge, -0.8f, 0.8f);
             Spring(ref hipsEdge, ref hipsEdgeV, 0f, loose ? 6f : 13f, 1f, dt);
             hipsDrop = want + hipsEdge;
-            if (dt > 0f) hipsRises = (root.y + hipsDrop - hipsWere) / dt;
+            // (from where it was put to where it was is not a speed: falling right after, the hips went off with it)
+            if (dt > 0f) hipsRises = anew ? 0f : (root.y + hipsDrop - hipsWere) / dt;
             hipsWere = root.y + hipsDrop;
         }
         bool hipsHeld, hipsAir, loose;
+        /// <summary>Nothing touches the body: a few frames before it counts as off the ground.</summary>
+        public bool IsLoose { get { return loose; } }
         float looseY;
 
         /// <summary>
         /// Off the ground already, though nobody says so yet: a jump is a few frames old before it counts as one, and the
         /// hips stayed down on the floor for as long. Nothing touches the capsule, and it is going up or over nothing.
+        /// Only for a body moved here: somebody else's goes evenly up through the corners of the stairs, which looked
+        /// like that for a frame now and then, so the machine it is moved on says it of them.
         /// </summary>
         bool Loose(float dt)
         {

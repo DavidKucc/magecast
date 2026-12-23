@@ -71,16 +71,7 @@ namespace MageCast.EditorTools
             // which player the camera follows is only known once the network says which one is yours.
             player.AddComponent<Unity.Netcode.NetworkObject>();
 
-            var sync = player.AddComponent<MageCast.OwnerNetworkTransform>();
-            // A body that only ever turns about the vertical: pitch lives in the camera and the upper-body
-            // aim, and scale never changes. Sending those would be a third of the traffic for nothing.
-            sync.SyncRotAngleX = false;
-            sync.SyncRotAngleZ = false;
-            sync.SyncScaleX = false;
-            sync.SyncScaleY = false;
-            sync.SyncScaleZ = false;
-            sync.Interpolate = true;
-
+            player.AddComponent<MageCast.OwnerNetworkTransform>();
             player.AddComponent<MageCast.PlayerNet>();
             return player;
         }

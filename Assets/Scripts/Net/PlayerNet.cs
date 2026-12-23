@@ -94,6 +94,14 @@ namespace MageCast
         /// <summary>Set when this copy is somebody else's player, played back from the network.</summary>
         public bool IsRemote { get { return IsSpawned && !IsOwner; } }
 
+        /// <summary>Somebody else's body as it is shown here, which is a little behind Grounded and Climbing.</summary>
+        public bool ShownInAir { get { return netTransform != null && netTransform.ShownInAir; } }
+        public bool ShownClimbing { get { return netTransform != null && netTransform.ShownClimbing; } }
+        public bool ShownLoose { get { return netTransform != null && netTransform.ShownLoose; } }
+
+        /// <summary>Goes up whenever the body is put somewhere at once: there is no going on from where it was.</summary>
+        public int TimesPut { get { return netTransform != null ? netTransform.Jumps : 0; } }
+
         public string DisplayName
         {
             get
@@ -599,7 +607,7 @@ namespace MageCast
         {
             if (!IsOwner) return;
             motor.TeleportTo(at, yaw);
-            if (netTransform != null) netTransform.Teleport(at, Quaternion.Euler(0f, yaw, 0f), transform.localScale);
+            if (netTransform != null) netTransform.Teleport(at, yaw);
 
             if (IsBot) return;
             ThirdPersonCamera cam = FindObjectOfType<ThirdPersonCamera>();

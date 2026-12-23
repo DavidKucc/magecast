@@ -113,29 +113,23 @@ namespace MageCast.EditorTools
                     foreach (byte spell in spells)
                         for (int round = 0; round < rounds; round++)
                             for (int k = -2; k <= 6; k++) shots.Add(new Shot { Spell = spell, Extra = k * 0.05f });
-                    Say("smoothing");
-                    bound = 0;
+                    Say("smoothness");
                     jitter = 0.0; jitters = 0;
                     delays.Clear();
-                    Smooth(Bounds[0]);
                     wait = Time.realtimeSinceStartup + 0.7f;
                     stage = 6;
                     return;
                 case 6:
-                    // the same with less smoothing of what the network brings: how much later, and how rough
                     Rough(nm);
                     if (delays.Count < 400) return;
                     float sum = 0f;
                     foreach (float d in delays) sum += d;
-                    sb.AppendLine("  smoothed over " + N(Bounds[bound] * 1000f) + " ms: seen " + N(sum / delays.Count * 1000f) + " ms late, its speed on screen strays by "
+                    sb.AppendLine("  played back " + N(target.GetComponent<OwnerNetworkTransform>().Behind * 1000f) + " ms behind the word of it: seen "
+                                  + N(sum / delays.Count * 1000f) + " ms late, its speed on screen strays by "
                                   + N(Mathf.Sqrt((float)(jitter / System.Math.Max(1, jitters)))) + " m/s from frame to frame");
-                    delays.Clear(); jitter = 0.0; jitters = 0;
-                    bound++;
-                    bool more = bound < Bounds.Length;
-                    Smooth(more ? Bounds[bound] : 0.1f);
-                    wait = Time.realtimeSinceStartup + 0.7f;
-                    lastX = float.NaN;
-                    if (!more) { Say("shooting"); stage = 4; }
+                    delays.Clear();
+                    Say("shooting");
+                    stage = 4;
                     return;
                 case 4:
                     Shoot(nm);
@@ -149,24 +143,11 @@ namespace MageCast.EditorTools
             }
         }
 
-        static readonly float[] Bounds = { 0.1f, 0.05f, 0.033f, 0.017f };
-        static int bound, jitters, rounds = 4;
+        static int jitters, rounds = 4;
         static byte[] spells = { GestureCaster.FireId };
         static double jitter;
         static float lastX = float.NaN;
         static int lastFrame;
-
-        /// <summary>
-        /// The package eases every position it is given over this long (BufferedLinearInterpolator, 0.1 s), which on
-        /// a steady run is that much lag. Its setting is not public on the NetworkTransform.
-        /// </summary>
-        static void Smooth(float seconds)
-        {
-            object eased = typeof(Unity.Netcode.Components.NetworkTransform)
-                .GetField("m_PositionInterpolator", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .GetValue(target.GetComponent<OwnerNetworkTransform>());
-            eased.GetType().GetField("MaximumInterpolationTime").SetValue(eased, seconds);
-        }
 
         static void Rough(NetworkManager nm)
         {

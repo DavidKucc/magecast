@@ -302,7 +302,7 @@ namespace MageCast
         /// </summary>
         void Climb(bool remote)
         {
-            bool climbing = remote ? net.Climbing.Value : motor.IsClimbing;
+            bool climbing = remote ? net.ShownClimbing : motor.IsClimbing;
             if (climbing == shownClimb) return;
             shownClimb = climbing;
             animator.SetBool(ClimbHash, climbing);
@@ -310,7 +310,7 @@ namespace MageCast
             {
                 // Up on top: straight back onto the capsule, in the same frame the animator cuts to the
                 // stand-up (the two crouches match). Knocked off: eased, since the fall starts elsewhere.
-                bool fell = remote ? !net.Grounded.Value : !motor.IsGrounded;
+                bool fell = remote ? net.ShownInAir : !motor.IsGrounded;
                 bodyRelease = fell ? 0f : 0.999f;
                 releaseFrom = animator.transform.position;
                 releaseFromRot = animator.transform.rotation;
@@ -340,9 +340,16 @@ namespace MageCast
             }
             // Caught at the top of a jump the body is already most of the way up: from the hang, it dropped 0.7 m to
             // hang below the edge and came up again (23 Dec 2026). It starts where the clip has it as high as it is.
-            float now = animator.transform.position.y + JumpingHips;
+            Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            float now = (hips != null ? hips.position.y : animator.transform.position.y + JumpingHips) - climbBase.y;
             for (int i = Mathf.RoundToInt(start * (ClipRise.Length - 1f)); i < ClipRise.Length; i++)
-                if (climbBase.y + ClipRise[i] >= now) { start = i / (ClipRise.Length - 1f); break; }
+            {
+                if (ClipRise[i] < now) continue;
+                float at = i;
+                if (i > 0 && ClipRise[i - 1] < now) at = i - 1 + Mathf.InverseLerp(ClipRise[i - 1], ClipRise[i], now);
+                start = Mathf.Max(start, at / (ClipRise.Length - 1f));
+                break;
+            }
             start = Mathf.Min(start, 0.7f);
             animator.SetFloat(ClimbSpeedHash, ClipLength * (1f - start) / Mathf.Max(0.1f, motor.ClimbSeconds));
             animator.Play(ClimbStateHash, 0, start);
@@ -427,15 +434,14 @@ namespace MageCast
         float remoteSaidAt = -99f;
 
         /// <summary>
-        /// Whether somebody else's body is off the ground -- when it shows. The word of it comes at once, the
-        /// positions a tenth of a second later (they are interpolated), so the jump used to start on the ground and
-        /// the landing in the air; and which way it left the ground can only be told once it moves.
+        /// Whether somebody else's body is off the ground. The word of it comes with the places and is shown with them;
+        /// but which way it left the ground can only be told once it moves, so a moment is left for that.
         /// </summary>
         bool RemoteAirborne()
         {
-            bool said = !net.Grounded.Value;
+            bool said = net.ShownInAir;
             if (said != remoteSaid) { remoteSaid = said; remoteSaidAt = Time.time; }
-            if (said != remoteAir && (Time.time - remoteSaidAt > 0.15f || (said ? Mathf.Abs(remoteUp) > 1.2f : remoteUp > -1f)))
+            if (said != remoteAir && (Time.time - remoteSaidAt > 0.05f || (said ? Mathf.Abs(remoteUp) > 1.2f : remoteUp > -1f)))
                 remoteAir = said;
             return remoteAir;
         }
