@@ -323,7 +323,9 @@ namespace MageCast.Gestures
             // caught by a vortex earlier: still swinging round
             if (bent && bendDone < bendTotal) Bend(dt);
 
-            Vector3 step = velocity * dt;
+            // A lob moves by the middle of this frame's fall, as the body does (PlayerMotor): by the end of it, a
+            // stone thrown 16 m came down 0.2 m short at 60 frames a second and 0.6 m short at 20.
+            Vector3 step = velocity * dt - Vector3.up * (0.5f * gravity * dt * dt);
 
             // Into a vortex: this step goes only as far as where it meets the column. It is caught there
             // (below, if nothing stopped it on the way) and flies the rest of the step the new way. Worked
