@@ -21,7 +21,7 @@ namespace MageCast.EditorTools
     /// runs give the same numbers. <see cref="Film"/> writes any of the trials as pictures, from a camera
     /// beside the body, for looking at -- numbers do not say how it looks.
     /// </summary>
-    public static class MotionAudit
+    public static partial class MotionAudit
     {
         public const string ReportPath = "Library/MotionAudit.txt";
         const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
@@ -65,7 +65,7 @@ namespace MageCast.EditorTools
 
         public static bool Running { get { return queue.Count > 0; } }
 
-        static readonly string[] All = { "gait jog", "gait sprint", "gait holding", "change", "turn", "ground", "jump", "wall", "hit", "cast", "climb" };
+        static readonly string[] All = { "gait jog", "gait sprint", "gait holding", "change", "turn", "ground", "stairs", "jump", "wall", "hit", "cast", "climb" };
 
         /// <summary>
         /// Starts it and returns at once. <paramref name="group"/>: comma-separated parts, or null for all. At 30 frames
@@ -121,6 +121,7 @@ namespace MageCast.EditorTools
                 case "hit": Hits(); break;
                 case "cast": AsBot(Casts); break;
                 case "climb": Climbs(); break;
+                case "stairs": Risers(); break;
             }
         }
 
@@ -133,6 +134,7 @@ namespace MageCast.EditorTools
                 File.WriteAllText(reportFile, "[Motion] done\n" + report);
                 File.WriteAllText("Library/MotionSnaps.txt", close.ToString());
                 Debug.Log("[Motion] done\n" + report);
+                if (seen) SeenDone();
                 return;
             }
             KeyValuePair<string, Action> next = queue[0];
@@ -153,10 +155,11 @@ namespace MageCast.EditorTools
             Time.captureDeltaTime = Time.fixedDeltaTime = Dt;
             List<Camera> dark = WalkAudit.Blind();
             World.MapEdge.Off = true;
-            try { SetUp(); what(); }
+            try { SetUp(); if (seen) MakeGhost(); what(); if (seen && !judged) CompareGhost(partName); }
             catch (Exception e) { report.AppendLine("  STOPPED: " + e); }
             finally
             {
+                DropGhost();
                 Be(PlayerNet.Local);
                 Clear();
                 motor.ScriptedMove = null; motor.ScriptedYaw = null; motor.ScriptedSprint = false;
@@ -221,6 +224,7 @@ namespace MageCast.EditorTools
 
         static void Put(float x, float z, float yaw, float y = 0f)
         {
+            if (seen) me.GetComponent<OwnerNetworkTransform>().Teleport(Stage + new Vector3(x, y, z), yaw);
             motor.TeleportTo(Stage + new Vector3(x, y, z), yaw);
             Look(yaw);
         }
@@ -249,7 +253,13 @@ namespace MageCast.EditorTools
 
         // ---------------------------------------------------------------- recording
 
-        static void Step(int frames) { for (int i = 0; i < frames; i++) EditorApplication.Step(); }
+        static void Step(int frames) { for (int i = 0; i < frames; i++) One(); }
+
+        static void One()
+        {
+            EditorApplication.Step();
+            if (seen) TellGhost();
+        }
 
         /// <summary>Goes on for this long, keeping every frame.</summary>
         static void Go(float seconds)
@@ -257,25 +267,33 @@ namespace MageCast.EditorTools
             int n = Mathf.Max(1, Mathf.RoundToInt(seconds / Dt));
             for (int i = 0; i < n; i++)
             {
-                EditorApplication.Step();
-                var f = new Frame { Root = me.transform.position, Grounded = motor.IsGrounded };
-                for (int b = 0; b < Bones.Length; b++) f.P[b] = figure.GetBoneTransform(Bones[b]).position;
-                f.HipYaw = figure.GetBoneTransform(HumanBodyBones.Hips).eulerAngles.y;
-                f.Yaw = me.transform.eulerAngles.y;
+                One();
+                Frame f = judged ? Look(ghost.transform, ghostFigure, !ghost.ShownInAir) : Look(me.transform, figure, motor.IsGrounded);
                 f.Ankle = Mathf.Min(AnkleOf(true), AnkleOf(false));
-                f.Speed = figure.GetFloat("Speed");
-                AnimatorStateInfo st = figure.GetCurrentAnimatorStateInfo(0);
-                f.State = Named(st.shortNameHash) + " " + N(st.normalizedTime) + (figure.IsInTransition(0) ? " > " + Named(figure.GetNextAnimatorStateInfo(0).shortNameHash) : "");
                 film.Add(f);
+                if (seen && !judged) FilmGhost();
                 if (camera != null) Shoot();
             }
         }
 
+        static Frame Look(Transform body, Animator a, bool grounded)
+        {
+            var f = new Frame { Root = body.position, Grounded = grounded };
+            for (int b = 0; b < Bones.Length; b++) f.P[b] = a.GetBoneTransform(Bones[b]).position;
+            f.HipYaw = a.GetBoneTransform(HumanBodyBones.Hips).eulerAngles.y;
+            f.Yaw = body.eulerAngles.y;
+            f.Speed = a.GetFloat("Speed");
+            AnimatorStateInfo st = a.GetCurrentAnimatorStateInfo(0);
+            f.State = Named(st.shortNameHash) + " " + N(st.normalizedTime) + (a.IsInTransition(0) ? " > " + Named(a.GetNextAnimatorStateInfo(0).shortNameHash) : "");
+            return f;
+        }
+
         static float AnkleOf(bool left)
         {
-            Vector3 foot = figure.GetBoneTransform(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot).position;
-            return Vector3.Angle(figure.GetBoneTransform(left ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes).position - foot,
-                                 figure.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg).position - foot);
+            Animator a = judged ? ghostFigure : figure;
+            Vector3 foot = a.GetBoneTransform(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot).position;
+            return Vector3.Angle(a.GetBoneTransform(left ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes).position - foot,
+                                 a.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg).position - foot);
         }
 
         /// <summary>The furthest an ankle was bent up; under 60 degrees or so it is broken.</summary>
@@ -641,6 +659,39 @@ namespace MageCast.EditorTools
             Box(0.35f, 0.1f, 0f, 0.6f, 0.2f, 1.2f);
             Put(0f, 0f, 0f, 0.3f); Step(50); Go(0.4f);
             Say("standing with one foot on a 0.2 m kerb", Contact(0));
+        }
+
+        /// <summary>
+        /// On stairs in ten different phases of the step: is a foot in the front of a stair, and how far. Straight down
+        /// from the ankle it looks a stair deep in the ground when the heel is a centimetre in the one behind it.
+        /// </summary>
+        static void Risers()
+        {
+            foreach (bool up in new[] { true, false })
+                foreach (bool sprint in new[] { false, true })
+                {
+                    float deepest = 0f, sum = 0f; int frames = 0, bad = 0; string where = "";
+                    for (int k = 0; k < 10; k++)
+                    {
+                        Clear(); film.Clear(); Stairs();
+                        Put(0f, (up ? 1f : 11f) + k * 0.17f, up ? 0f : 180f, up ? 0f : 2.45f); Step(20);
+                        Press(0, 1, sprint); Step(18); Go(0.8f);
+                        for (int i = 0; i < film.Count; i++)
+                            for (int s = 0; s < 4; s++)
+                            {
+                                Vector3 p = film[i].P[LF + s] - Stage;
+                                p.y -= s < 2 ? soleFoot : soleToe;
+                                frames++;
+                                int step = Mathf.FloorToInt((p.z - 4f) / 0.5f);
+                                if (step < 0 || step > 7 || p.y > 0.3f * (step + 1) - 0.03f) continue;
+                                float d = p.z - 4f - step * 0.5f;            // behind the front of the stair it is in
+                                bad++; sum += d;
+                                if (d > deepest) { deepest = d; where = (s < 2 ? "ankle" : "toes") + " " + N1((0.3f * (step + 1) - p.y) * 100f) + " cm under the top, run " + k + " frame " + i; }
+                            }
+                    }
+                    Say((sprint ? "sprinting " : "jogging ") + (up ? "up" : "down") + " stairs, 10 runs", "a foot is in the front of a stair in " + N1(100f * bad / Mathf.Max(1, frames)) + " % of the frames, "
+                        + N1(sum / Mathf.Max(1, bad) * 100f) + " cm on average, " + N1(deepest * 100f) + " cm at most (" + where + ")");
+                }
         }
 
         static void Stairs()
