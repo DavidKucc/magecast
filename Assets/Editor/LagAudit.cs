@@ -231,8 +231,8 @@ namespace MageCast.EditorTools
             health = h.Current;
             PlayerNet.Local.RequestCast(new CastData
             {
-                Spell = current.Spell, Quality = (byte)CastQuality.Weak, Precision = 0.5f,        // tier I: no burn left over to be taken for the next hit
-                 SizeScale = 1f, Muzzle = from,
+                Spell = current.Spell, Quality = (byte)CastQuality.Weak,        // tier I: no burn left over to be taken for the next hit
+                 Muzzle = from,
                 Direction = (aim - from).normalized, Feet = PlayerNet.Local.transform.position, SentAt = nm.ServerTime.Time
             });
             flying = true;

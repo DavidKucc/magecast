@@ -91,6 +91,8 @@ namespace MageCast.EditorTools
             add("vortex", Vortexes);
             add("placing", Placing);
             add("motor", Motor);
+            add("gesture", Gestures);
+            add("stairs", Stairs);
             add("world", OutOfTheWorld);
             foreach (int fps in new[] { 20, 30, 60, 144 }) { int k = fps; add("rate " + k, () => FrameRates(k)); }
             EditorApplication.update += Slice;
@@ -270,15 +272,14 @@ namespace MageCast.EditorTools
 
         // ---------------------------------------------------------------- casting and reading
 
-        static readonly float[] Precision = { 0f, 0.5f, 0.75f, 0.95f };
         static readonly CastQuality[] Quality = { CastQuality.Fizzle, CastQuality.Weak, CastQuality.Clean, CastQuality.Perfect };
 
-        static float Power(int tier) { return Mathf.Lerp(0.8f, 1.2f, Precision[tier]); }
+        static float Power(int tier) { return SpellTiers.Power[tier]; }
 
         static Vector3 At(float x, float y, float z) { return Stage + new Vector3(x, y, z); }
 
         /// <summary>Throws a spell from one point of the stage at another; earth by its own lob.</summary>
-        static Projectile Throw(PlayerNet by, byte spell, int tier, Vector3 from, Vector3 to, float size = 1f)
+        static Projectile Throw(PlayerNet by, byte spell, int tier, Vector3 from, Vector3 to)
         {
             Vector3 dir = (to - from).normalized;
             float speed = 0f;
@@ -286,7 +287,7 @@ namespace MageCast.EditorTools
             int before = Projectile.Live.Count;
             by.GetComponent<GestureCaster>().SpawnCast(new CastData
             {
-                Spell = spell, Quality = (byte)Quality[tier], Precision = Precision[tier], SizeScale = size,
+                Spell = spell, Quality = (byte)Quality[tier],
                 Muzzle = from, Direction = dir, Feet = by.transform.position, Speed = speed
             }, true);
             return Projectile.Live.Count > before ? Projectile.Live[Projectile.Live.Count - 1] : null;
@@ -296,7 +297,7 @@ namespace MageCast.EditorTools
         {
             by.GetComponent<GestureCaster>().SpawnCast(new CastData
             {
-                Spell = spell, Quality = (byte)Quality[tier], Precision = Precision[tier], SizeScale = 1f,
+                Spell = spell, Quality = (byte)Quality[tier],
                 Muzzle = by.transform.position + Vector3.up * 1.35f, Direction = facing.normalized,
                 Feet = by.transform.position, Form = form, Target = at
             }, true);
@@ -356,7 +357,7 @@ namespace MageCast.EditorTools
                     GestureCaster hands = foe.GetComponent<GestureCaster>();
                     Spell theirs = hands.SpellByIndex(Fire);
                     hands.BotBeginDraw();
-                    hands.BotFinishDraw(theirs, CastQuality.Perfect, 0.95f);
+                    hands.BotFinishDraw(theirs, CastQuality.Perfect);
                     int held = hands.HeldTier;
                     Vector3 stood = Local(foe);
                     Put(third, 0f, 10f, 0f);                       // within the chain's 6 m, out of every blast
@@ -523,10 +524,7 @@ namespace MageCast.EditorTools
                     else { what = "air II into the cover's face"; Throw(me, Air, 2, At(0f, 1.35f, 0.5f), At(0f, 1.2f, 7f)); Seconds(1.5f); }
                     Vector3 moved = Local(foe) - stood;
                     string got = "damage " + N(hp - Hp(foe)) + ", moved " + N(moved.z) + " m (+ is away from the blast)";
-                    // Not decided in the document, so only noted: a patch is the ground, and runs on under a barrier;
-                    // a stone that breaks an ice wall shakes whoever the wall was hiding.
-                    bool open = (k == 3 && cover == "a barrier") || (k == 2 && cover == "an ice wall");
-                    if (cover == "open" || k == 4 || open) Info(what + ", 1.9 m from somebody behind " + cover, got);
+                    if (cover == "open" || k == 4) Info(what + ", 1.9 m from somebody behind " + cover, got);
                     else Check(what + ", somebody behind " + cover, "cover stops it", got, hp - Hp(foe) < (k == 1 && cover == "a barrier" ? 2f : 0.05f));
                 }
             }
@@ -604,7 +602,7 @@ namespace MageCast.EditorTools
             Clear();
             GestureCaster hands = foe.GetComponent<GestureCaster>();
             hands.BotBeginDraw();
-            hands.BotFinishDraw(hands.SpellByIndex(Fire), CastQuality.Clean, 0.8f);
+            hands.BotFinishDraw(hands.SpellByIndex(Fire), CastQuality.Clean);
             Patch(GroundEffect.Shock, 0f, 6f, 2.2f, 4f);
             float first = -1f, second = -1f;
             for (float t = 0f; t < 3f; t += dt)
@@ -736,6 +734,32 @@ namespace MageCast.EditorTools
 
         static void BarrierLife()
         {
+            // fire that burns on the floor already: none of it under a dome, whichever fire it is
+            foreach (string what in new[] { "a burning patch", "magma", "a fire line" })
+                for (int covered = 0; covered < 2; covered++)
+                {
+                    Clear();
+                    if (what == "a fire line") FireLine.Spawn(At(0f, 0f, 6f), Vector3.forward, 3, me.AttackerId, true);
+                    else Patch(what == "magma" ? GroundEffect.Magma : GroundEffect.Burn, 0f, 6.5f);
+                    Seconds(1f);
+                    if (covered == 1) Stand(foe, Ward, 3, Vector3.zero, Vector3.back, CastData.Thrown);
+                    foreach (Burning b in foe.GetComponents<Burning>()) UnityEngine.Object.DestroyImmediate(b);
+                    Step(1);
+                    float had = Hp(foe);
+                    Seconds(2f);
+                    if (covered == 0) Info("standing in " + what + " for 2 s", "lost " + N(had - Hp(foe)));
+                    else Near("standing in " + what + " for 2 s, in a dome put up in it", 0f, had - Hp(foe), 0.05f);
+                }
+            // and on the fire's own side of a wall it burns as before
+            Clear();
+            Put(foe, 0f, 8f, 180f);
+            Patch(GroundEffect.Burn, 0f, 7f);
+            Stand(foe, Ward, 2, Vector3.zero, Vector3.back, CastData.Thrown);
+            Step(1);
+            float hadHp = Hp(foe);
+            Seconds(2f);
+            Near("a burning patch on your own side of your barrier, 2 s", 9f, hadHp - Hp(foe), 1.6f);
+
             Clear();
             Stand(me, Ward, 3, Vector3.zero, Vector3.forward, CastData.Thrown);
             Seconds(0.5f);
@@ -1008,6 +1032,175 @@ namespace MageCast.EditorTools
             Check("off the edge of the world", "down after a moment, and back at a spawn", foe.Deaths.Value > deaths
                   ? "down after " + N(fell) + " s, back after " + N(t) + " s" : "still falling after " + N(t) + " s, at " + N(Local(foe).y) + " m",
                   foe.Deaths.Value > deaths && Local(foe).y > -5f);
+        }
+
+        // ---------------------------------------------------------------- what a gesture decides
+
+        /// <summary>A rune drawn <paramref name="across"/> pixels big, as shaky and as tilted as it takes to come out nearest to a precision.</summary>
+        static List<Vector2> Drawn(string rune, float across, float precision, out float got)
+        {
+            Vector2[] c = GestureTemplates.Corners(rune);
+            List<Vector2> best = null;
+            got = 0f;
+            float off = 99f;
+            foreach (float tilt in new[] { 0f, 12f, 24f })
+            for (float shake = 0f; shake < 0.05f; shake += 0.001f)
+            {
+                Quaternion turn = Quaternion.Euler(0f, 0f, tilt);
+                var pts = new List<Vector2>();
+                float walked = 0f;
+                for (int i = 1; i < c.Length; i++)
+                {
+                    Vector2 a = turn * c[i - 1] * across * 0.5f, b = turn * c[i] * across * 0.5f, along = (b - a).normalized;
+                    int n = Mathf.Max(2, (int)((b - a).magnitude / 3f));
+                    for (int k = 0; k < n; k++)
+                    {
+                        walked += (b - a).magnitude / n;
+                        pts.Add(Vector2.Lerp(a, b, k / (float)n) + new Vector2(-along.y, along.x) * Mathf.Sin(walked / across * 14f) * shake * across);
+                    }
+                }
+                pts.Add(turn * c[c.Length - 1] * across * 0.5f);
+                RuneSegments.Match m = RuneSegments.Recognise(pts);
+                if (m.Name != rune || Mathf.Abs(m.Precision - precision) >= off) continue;
+                off = Mathf.Abs(m.Precision - precision);
+                got = m.Precision;
+                best = pts;
+            }
+            return best;
+        }
+
+        /// <summary>The stroke put into the player's hand through the game's own begin and end of a drawing.</summary>
+        static int Draw(GestureCaster hands, List<Vector2> stroke)
+        {
+            Type t = typeof(GestureCaster);
+            FieldInfo log = t.GetField("logCasts", Hidden);
+            bool logged = (bool)log.GetValue(hands);
+            log.SetValue(hands, false);                    // these are not anybody's strokes to calibrate from
+            t.GetMethod("BeginDraw", Hidden).Invoke(hands, null);
+            var pts = (List<Vector2>)t.GetField("stroke", Hidden).GetValue(hands);
+            pts.Clear();
+            pts.AddRange(stroke);
+            float length = 0f;
+            for (int i = 1; i < stroke.Count; i++) length += Vector2.Distance(stroke[i - 1], stroke[i]);
+            t.GetField("strokeLength", Hidden).SetValue(hands, length);
+            t.GetMethod("EndDraw", Hidden).Invoke(hands, null);
+            log.SetValue(hands, logged);
+            return hands.HeldTier;
+        }
+
+        /// <summary>
+        /// The gesture says which spell and which tier, and nothing else (David, 23 Dec 2026): the same rune drawn
+        /// small, middling and large, neatly and only just well enough for its tier, has to give the same spell.
+        /// </summary>
+        static void Gestures()
+        {
+            float[,] within = { { 0f, 0f }, { 0.50f, 0.64f }, { 0.67f, 0.83f }, { 0.86f, 0.99f } };
+            GestureCaster hands = me.GetComponent<GestureCaster>();
+            Type t = typeof(Projectile);
+            foreach (byte spell in new[] { Fire, Air, Ward })
+                for (int tier = 1; tier <= (spell == Ward ? 2 : 3); tier++)
+                {
+                    var seen = new List<string>();
+                    int cast = 0;
+                    float least = 9999f, most = 0f, leastHit = 9999f, mostHit = 0f, leastPush = 9999f, mostPush = 0f;
+                    foreach (float across in new[] { 105f, 250f, 400f })
+                        for (int neat = 0; neat < 2; neat++)
+                        {
+                            Clear();
+                            Put(foe, 30f, 30f, 0f);
+                            Step(1);
+                            float precision;
+                            List<Vector2> stroke = Drawn(hands.SpellByIndex(spell).gesture, across, within[tier, neat], out precision);
+                            if (stroke == null) { seen.Add(N(across) + " px: not drawable"); continue; }
+                            int held = Draw(hands, stroke);
+                            if (held != tier) { seen.Add(N(across) + " px, precision " + N(precision) + ": came out tier " + held); continue; }
+                            cast++;
+                            hands.BotSend(At(0f, 0f, 9f));
+                            if (Projectile.Live.Count == 0) Step(1);
+                            float size, hit = 0f, push = 0f;
+                            if (spell == Ward)
+                            {
+                                CastShield wall = UnityEngine.Object.FindObjectOfType<CastShield>();
+                                size = wall != null ? wall.transform.localScale.x : 0f;
+                            }
+                            else
+                            {
+                                Projectile p = Projectile.Live[Projectile.Live.Count - 1];
+                                size = (float)t.GetField("radius", Hidden).GetValue(p);
+                                hit = (float)t.GetField("damage", Hidden).GetValue(p) * Health.DamageScale;
+                                push = (float)t.GetField("knockback", Hidden).GetValue(p);
+                                for (float s = 0f; s < 2f && Projectile.Live.Count > 0; s += dt) Step(1);
+                                Step(1);
+                                List<SpellZone> z = Zones();
+                                if (tier >= 2) size = z.Count > 0 ? z[0].Radius : 0f;
+                            }
+                            least = Mathf.Min(least, size); most = Mathf.Max(most, size);
+                            leastHit = Mathf.Min(leastHit, hit); mostHit = Mathf.Max(mostHit, hit);
+                            leastPush = Mathf.Min(leastPush, push); mostPush = Mathf.Max(mostPush, push);
+                            seen.Add(N(across) + " px/" + N(precision) + " -> " + N(size) + " m" + (spell == Ward ? "" : ", " + N(hit) + ", push " + N(push)));
+                        }
+                    string who = Names[spell] + " " + SpellTiers.Roman(tier) + " drawn six ways";
+                    Check(who, "one spell", (spell == Ward ? "width " : tier >= 2 ? "patch " : "ball ") + N(least) + " to " + N(most) + " m"
+                          + (spell == Ward ? "" : ", damage " + N(leastHit) + " to " + N(mostHit) + ", push " + N(leastPush) + " to " + N(mostPush)),
+                          cast == 6 && most - least < 0.001f && mostHit - leastHit < 0.001f && mostPush - leastPush < 0.001f);
+                    Info(who, string.Join("; ", seen.ToArray()));
+                }
+        }
+
+        // ---------------------------------------------------------------- the view on stairs
+
+        /// <summary>How far the view jumps in one frame while the body climbs steps, and whether it still goes with a jump and a teleport.</summary>
+        static void Stairs()
+        {
+            ThirdPersonCamera view = UnityEngine.Object.FindObjectOfType<ThirdPersonCamera>();
+            Animator figure = me.GetComponentInChildren<Animator>();
+            for (int way = 0; way < 5; way++)
+                {
+                    bool sprint = way >= 2, up = way % 2 == 0, hops = way == 4;
+                    Clear();
+                    Put(foe, 30f, 30f, 0f);                        // or he stands in the stairs, and gets walked over
+                    const int Steps = 8;
+                    const float Rise = 0.3f, Tread = 0.5f;             // the maps' own stairs (Crossing, Ruins)
+                    for (int i = 0; i < Steps; i++) Box(0f, Rise * (i + 1) * 0.5f, 4f + Tread * (i + 0.5f), 4f, Rise * (i + 1), Tread);
+                    float top = Rise * Steps, end = 4f + Tread * Steps;
+                    Box(0f, top * 0.5f, end + 8f, 4f, top, 16f);
+                    if (up) Put(me, 0f, 1f, 0f); else Put(me, 0f, end + 3f, 180f, top + 0.05f);
+                    Seconds(0.5f);
+                    Body(me).ScriptedMove = new Vector2(0f, 1f);
+                    Body(me).ScriptedSprint = sprint;
+                    float viewWas = view.transform.position.y, onScreenWas = figure.transform.position.y - viewWas, bodyWas = me.transform.position.y;
+                    float viewJump = 0f, bodyJump = 0f, onScreen = 0f, behind = 0f, rest = viewWas - bodyWas;
+                    for (float t = 0f; t < 2.6f; t += dt)
+                    {
+                        if (hops && Body(me).IsGrounded && t > 0.5f && t < 1.6f) Body(me).ScriptedJump = true;
+                        Step(1);
+                        float v = view.transform.position.y, b = me.transform.position.y, s = figure.transform.position.y - v;
+                        viewJump = Mathf.Max(viewJump, Mathf.Abs(v - viewWas));
+                        bodyJump = Mathf.Max(bodyJump, Mathf.Abs(b - bodyWas));
+                        onScreen = Mathf.Max(onScreen, Mathf.Abs(s - onScreenWas));
+                        behind = Mathf.Max(behind, Mathf.Abs(v - b - rest));
+                        viewWas = v; bodyWas = b; onScreenWas = s;
+                    }
+                    if (hops) { Info("sprinting and hopping up them", "the view " + N(viewJump) + " m in one frame at most, the body " + N(bodyJump) + " m"); continue; }
+                    Check((sprint ? "sprinting" : "jogging") + (up ? " up" : " down") + " stairs of 0.30 m: the view moves in one frame at most",
+                          "under 0.10 m", N(viewJump) + " m (the body " + N(bodyJump) + " m, the figure on the screen " + N(onScreen) + " m, the view behind by up to " + N(behind) + " m)",
+                          viewJump < 0.1f && onScreen < 0.1f);
+                }
+
+            Clear();
+            float gap = view.transform.position.y - me.transform.position.y, off = 0f, high = 0f;
+            Body(me).ScriptedJump = true;
+            for (float t = 0f; t < 1.2f; t += dt)
+            {
+                Step(1);
+                off = Mathf.Max(off, Mathf.Abs(view.transform.position.y - me.transform.position.y - gap));
+                high = Mathf.Max(high, Local(me).y);
+            }
+            Check("a jump of " + N(high) + " m: the view goes with the body", "0 m off", N(off) + " m off", off < 0.02f);
+            Put(me, 0f, 0f, 0f, 6f);
+            Step(1);
+            off = Mathf.Abs(view.transform.position.y - me.transform.position.y - gap);
+            Check("moved 6 m up at once: the view is there in the next frame", "0 m off", N(off) + " m off", off < 0.02f);
         }
 
         // ---------------------------------------------------------------- the same at any frame rate

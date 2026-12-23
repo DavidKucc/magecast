@@ -182,7 +182,6 @@ namespace MageCast.Gestures
                           || hit.transform.GetComponentInParent<PlayerMotor>() != null;
             if (person) return;
 
-            float scale = caster.HeldSizeScale;
             int tier = caster.HeldTier;
             bool floor = hit.normal.y > Projectile.FloorNormal;
             bool fire = spell.groundEffect == GroundEffect.Burn, ice = spell.groundEffect == GroundEffect.Ice;
@@ -193,7 +192,7 @@ namespace MageCast.Gestures
             // (one size: the blast, and the spikes it leaves on the ground from II -- cut to the ground they lie on)
             if (spell.groundEffect == GroundEffect.Rubble)
             {
-                float quake = (tier >= 3 ? SpellTiers.QuakeRadiusIII : SpellTiers.QuakeRadius) * scale;
+                float quake = (tier >= 3 ? SpellTiers.QuakeRadiusIII : SpellTiers.QuakeRadius);
                 if (floor && tier >= 2 && LaysAt(hit.point, quake))
                     DrawReach(hit.point, quake, spell.colour);
                 else
@@ -205,12 +204,12 @@ namespace MageCast.Gestures
             {
                 if ((fire || ice) && tier >= 2)
                 {
-                    DrawReach(hit.point, spell.zoneRadius * scale, spell.colour);
+                    DrawReach(hit.point, spell.zoneRadius, spell.colour);
                     if (fire && tier >= 3)
-                        DrawRing(ring2, hit.point, Vector3.up, SpellTiers.ExplosionRadius * scale, blast);
+                        DrawRing(ring2, hit.point, Vector3.up, SpellTiers.ExplosionRadius, blast);
                 }
                 else if (lightning && tier >= 2)
-                    DrawReach(hit.point, SpellTiers.ShockRadius * scale, spell.colour);
+                    DrawReach(hit.point, SpellTiers.ShockRadius, spell.colour);
                 else if (air && tier >= 3 && SpellZone.AnyAt(hit.point, spell.radius) != null)
                 {
                     // into a patch: the bomb, which pulls in everyone in it and this far round it
@@ -218,7 +217,7 @@ namespace MageCast.Gestures
                     DrawRing(ring, patch.transform.position, Vector3.up, patch.Radius + SpellTiers.BombReachBeyondPatch, spell.colour);
                 }
                 else if (air && tier >= 2)
-                    DrawReach(hit.point, spell.zoneRadius * scale, spell.colour);
+                    DrawReach(hit.point, spell.zoneRadius, spell.colour);
                 return;
             }
 
@@ -237,7 +236,7 @@ namespace MageCast.Gestures
             }
             else if (spell.wallBurstRadius > 0f)
             {
-                DrawRing(ring, hit.point, hit.normal, spell.wallBurstRadius * scale, spell.colour);
+                DrawRing(ring, hit.point, hit.normal, spell.wallBurstRadius, spell.colour);
             }
         }
 

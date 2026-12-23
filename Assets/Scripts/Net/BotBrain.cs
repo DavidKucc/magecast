@@ -101,7 +101,6 @@ namespace MageCast
         Phase phase;
         Spell chosen;
         CastQuality chosenQuality;
-        float chosenPrecision;
         Vector2[] rune;
         float drawStarted, drawLength, holdUntil, nextCastAt;
         int pointsSent;
@@ -619,7 +618,7 @@ namespace MageCast
                     float t = Mathf.Clamp01((Time.time - drawStarted) / drawLength);
                     SendRune(t);
                     if (t < 1f) return;
-                    hands.BotFinishDraw(chosen, chosenQuality, chosenPrecision);
+                    hands.BotFinishDraw(chosen, chosenQuality);
                     if (hands.BotHeldTier > 0)
                     {
                         phase = Phase.Holding;
@@ -709,10 +708,10 @@ namespace MageCast
             float r = (float)rnd.NextDouble();
             float s = Mathf.Clamp01(Skill);
             float fizzle = 0.04f + 0.21f * Beginner, weak = 0.16f + 0.34f * Novice, perfect = 0.25f * s * s * s;
-            if (r < fizzle) { chosenQuality = CastQuality.Fizzle; chosenPrecision = 0f; }
-            else if (r < fizzle + weak) { chosenQuality = CastQuality.Weak; chosenPrecision = Rand(0.45f, 0.64f); }
-            else if (r > 1f - perfect) { chosenQuality = CastQuality.Perfect; chosenPrecision = Rand(0.86f, 0.98f); }
-            else { chosenQuality = CastQuality.Clean; chosenPrecision = Rand(0.66f, 0.84f); }
+            if (r < fizzle) chosenQuality = CastQuality.Fizzle;
+            else if (r < fizzle + weak) chosenQuality = CastQuality.Weak;
+            else if (r > 1f - perfect) chosenQuality = CastQuality.Perfect;
+            else chosenQuality = CastQuality.Clean;
         }
 
         /// <summary>The rune over the bot's head, drawn out over the time it takes: corners joined in order.</summary>

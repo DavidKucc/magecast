@@ -63,7 +63,7 @@ namespace MageCast.EditorTools
                 hands.BotBeginDraw();
                 Step(30);
                 Pose(sb, "drawing", bot, shots, 5);
-                hands.BotFinishDraw(hands.SpellByIndex(GestureCaster.FireId), CastQuality.Clean, 0.8f);
+                hands.BotFinishDraw(hands.SpellByIndex(GestureCaster.FireId), CastQuality.Clean);
                 Step(30);
                 Pose(sb, "holding a spell", bot, shots, 6);
                 hands.BotDrop();

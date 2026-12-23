@@ -36,7 +36,7 @@ namespace MageCast.Gestures
         float knockback;
         float damage;
         float power = 1f;
-        float sizeScale = 1f;
+        float sizeScale = 1f;       // everything it reaches, times this: 1, bigger only once a vortex has fanned it
 
         Spell spell;               // surface behaviour; null for anything that has none
 
@@ -223,7 +223,7 @@ namespace MageCast.Gestures
                                        float lifetime, Color colour, Transform owner, float power = 1f,
                                        float gravity = 0f, float areaRadius = 0f, float areaLifetime = 0f,
                                        float knockback = 0f, float damage = 0f,
-                                       Spell spell = null, float sizeScale = 1f,
+                                       Spell spell = null,
                                        bool authoritative = true, ulong attacker = Health.NoAttacker)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -250,7 +250,6 @@ namespace MageCast.Gestures
             p.knockback = knockback;
             p.damage = damage;
             p.power = power;
-            p.sizeScale = sizeScale;
             p.spell = spell;
             p.bouncesLeft = spell != null ? spell.wallBounces : 0;
             p.authoritative = authoritative;

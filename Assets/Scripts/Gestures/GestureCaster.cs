@@ -175,21 +175,11 @@ namespace MageCast.Gestures
         [SerializeField] float weakDistance = 2.20f;        // still casts, just badly
         [SerializeField] float misfireDistance = 3.20f;     // past this it is not the shape at all
 
-        [Header("Quality payoff")]
-        // Power is a continuous lerp between these two from the precision axes; there is no separate
-        // "clean" number any more, because the tier is now read off precision rather than the other
-        // way round and a third constant would only be able to disagree with it.
-        //
-        // Narrow on purpose: 0.8-1.2x. Drawing well is paid for by the tier -- what the spell DOES (see
-        // SpellTiers) -- and a wide damage range on top of that would pay the better drawer twice.
-        [SerializeField] float weakPower = 0.8f;
-        [SerializeField] float perfectPower = 1.2f;
-
-        [Header("Precision axes -> spell properties")]
+        // What the gesture decides: which spell it is, and which tier. Nothing else (David, 23 Dec 2026). Until
+        // then the size it was drawn at scaled the spell 0.7-1.4x, and how neat it was within its tier moved
+        // the damage 0.8-1.2x and the shove 0.7-1.3x. Now a tier is a tier: SpellTiers.Power and Push.
+        [Header("Precision axes -> tier (the $P recogniser, F7)")]
         [SerializeField, Range(0f, 1f)] float damageFromSteadiness = 0.5f;
-        [SerializeField] float sizeReferencePixels = 250f;
-        [SerializeField] float sizeSpreadMin = 0.7f;
-        [SerializeField] float sizeSpreadMax = 1.4f;
 
         [Header("Spells -- circle")]
         // The only closed shape, and the only defensive one. Easy to remember for that reason alone.
@@ -306,8 +296,6 @@ namespace MageCast.Gestures
         bool holding;
         Spell heldSpell;
         CastQuality heldQuality;
-        float heldPrecision;
-        StrokeMetrics heldMetrics;
 
         /// <summary>The last stroke's lines, errors and precision, for the diagnostics line.</summary>
         string lastSegments = "";
@@ -588,8 +576,6 @@ namespace MageCast.Gestures
 
             heldSpell = cast;
             heldQuality = quality;
-            heldPrecision = precision;
-            heldMetrics = metrics;
             holding = true;
             motor.SprintLocked = true;    // loaded or fast, not both -- see the class comment
             motor.SpeedMultiplier = HoldSpeed;
@@ -603,13 +589,13 @@ namespace MageCast.Gestures
             if (segmentRecognition)
                 Announce(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                                        "{0}  {1}   dmg {2:F0}   {3}", quality, id,
-                                       heldSpell.damage * Mathf.Lerp(weakPower, perfectPower, precision), lastSegments));
+                                       heldSpell.damage * SpellTiers.Power[tier], lastSegments));
             else Announce(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                                    "{0}  {1}   excess {2:F2}   power {3:F2}   dmg {4:F0}{5}   " +
                                    "steady {6:F2} def {7:F2}{8}",
                                    quality, id, r.Excess,
-                                   Mathf.Lerp(weakPower, perfectPower, precision),
-                                   heldSpell.damage * Mathf.Lerp(weakPower, perfectPower, precision),
+                                   SpellTiers.Power[tier],
+                                   heldSpell.damage * SpellTiers.Power[tier],
                                    quality == CastQuality.Perfect ? "  CRIT" : "",
                                    metrics.Steadiness, metrics.Definition,
                                    metrics.Weakest == "-" ? "" : "   weakest: " + metrics.Weakest));
@@ -678,12 +664,12 @@ namespace MageCast.Gestures
             bool leap;
             // ice aimed at the floor close in front of you comes up as a wall instead of flying; fire lays a line
             if (Placed(spell) && WallSpot(aimPoint, aimNormal, aimCollider, out spot))
-                CastWall(spell, spot, heldPrecision, heldQuality);
+                CastWall(spell, spot, heldQuality);
             // air there stands as a vortex, and under your own feet it throws you
             else if (spell == air && AirSpot(aimPoint, aimNormal, aimCollider, out spot, out leap))
             {
-                if (leap) CastLeap(spell, heldPrecision, heldQuality);
-                else CastWall(spell, spot, heldPrecision, heldQuality, CastData.Vortex);
+                if (leap) CastLeap(spell, heldQuality);
+                else CastWall(spell, spot, heldQuality, CastData.Vortex);
             }
             else if (spell == earth)
             {
@@ -691,10 +677,10 @@ namespace MageCast.Gestures
                 Vector3 throwDir;
                 float throwSpeed;
                 Lob(from, aimCollider != null ? aimPoint : from + aim * SpellTiers.LobReach, out throwDir, out throwSpeed);
-                Cast(spell, throwDir, heldPrecision, heldQuality, heldMetrics, from, throwSpeed);
+                Cast(spell, throwDir, heldQuality, from, throwSpeed);
             }
             else
-                Cast(spell, aim, heldPrecision, heldQuality, heldMetrics, from);
+                Cast(spell, aim, heldQuality, from);
             Headline(spell.displayName + "  SENT", spell.colour, 1.2f);
         }
 
@@ -705,7 +691,6 @@ namespace MageCast.Gestures
         void FallToTierTwo()
         {
             heldQuality = CastQuality.Clean;
-            heldPrecision = Mathf.Min(heldPrecision, SpellTiers.FallenPrecision);
             byte index = IndexOf(heldSpell);
             if (!IsBot) AnnounceCreated(index, 2);
             if (Networked) net.OwnerStrokeEnd(StrokeOutcome.Held, index, 2);
@@ -735,7 +720,6 @@ namespace MageCast.Gestures
             }
 
             heldQuality = tier >= 3 ? CastQuality.Clean : CastQuality.Weak;
-            heldPrecision = Mathf.Min(heldPrecision, tier >= 3 ? SpellTiers.FallenPrecision : SpellTiers.KnockedPrecision);
             if (!IsBot) AnnounceCreated(index, tier - 1);
             if (Networked) net.OwnerStrokeEnd(StrokeOutcome.Held, index, (byte)(tier - 1));
             Announce(heldSpell.displayName + " knocked down to tier " + SpellTiers.Roman(tier - 1));
@@ -760,7 +744,6 @@ namespace MageCast.Gestures
                 return;
             }
             heldQuality = tier >= 3 ? CastQuality.Clean : CastQuality.Weak;
-            heldPrecision = Mathf.Min(heldPrecision, tier >= 3 ? SpellTiers.FallenPrecision : SpellTiers.KnockedPrecision);
             if (!IsBot) AnnounceCreated(index, tier - 1);
             if (Networked) net.OwnerStrokeEnd(StrokeOutcome.Held, index, (byte)(tier - 1));
             Announce(heldSpell.displayName + " drained to tier " + SpellTiers.Roman(tier - 1));
@@ -836,7 +819,7 @@ namespace MageCast.Gestures
         }
 
         /// <summary>The rune is finished: a fizzle, or the spell is in the hand at the given quality.</summary>
-        public void BotFinishDraw(Spell spell, CastQuality quality, float precision)
+        public void BotFinishDraw(Spell spell, CastQuality quality)
         {
             if (!drawing) return;              // knocked out of the hand meanwhile
             drawing = false;
@@ -857,8 +840,6 @@ namespace MageCast.Gestures
 
             heldSpell = spell;
             heldQuality = quality;
-            heldPrecision = precision;
-            heldMetrics = new StrokeMetrics { SizePixels = sizeReferencePixels };
             holding = true;
             motor.SprintLocked = true;
             motor.SpeedMultiplier = HoldSpeed;
@@ -888,7 +869,7 @@ namespace MageCast.Gestures
             if (place && Placed(spell) && GroundBelow(aimPoint + Vector3.up * 0.4f, 1.2f, out ground, out normal, out surface)
                 && WallSpot(ground, normal, surface, out spot))
             {
-                CastWall(spell, spot, heldPrecision, heldQuality);
+                CastWall(spell, spot, heldQuality);
                 return true;
             }
             Vector3 from = Muzzle();
@@ -897,11 +878,11 @@ namespace MageCast.Gestures
                 Vector3 throwDir;
                 float throwSpeed;
                 Lob(from, aimPoint, out throwDir, out throwSpeed);
-                Cast(spell, throwDir, heldPrecision, heldQuality, heldMetrics, from, throwSpeed);
+                Cast(spell, throwDir, heldQuality, from, throwSpeed);
                 return true;
             }
             Vector3 dir = aimPoint - from;
-            Cast(spell, dir.sqrMagnitude < 0.01f ? transform.forward : dir.normalized, heldPrecision, heldQuality, heldMetrics, from);
+            Cast(spell, dir.sqrMagnitude < 0.01f ? transform.forward : dir.normalized, heldQuality, from);
             return true;
         }
 
@@ -931,20 +912,8 @@ namespace MageCast.Gestures
         /// <summary>A spell drawn and waiting to be sent, or null. Read by the aim marker.</summary>
         public Spell HeldSpell { get { return holding ? heldSpell : null; } }
 
-        /// <summary>
-        /// How much the held spell's areas are scaled by the size it was drawn at. Exposed so the aim
-        /// marker shows the patch that will ACTUALLY appear -- the drawn size moves it by up to 40%, and
-        /// a marker drawn at the base size would be lying about exactly the thing it exists to show.
-        /// </summary>
-        public float HeldSizeScale { get { return holding ? SizeScale(heldMetrics) : 1f; } }
-
         /// <summary>Where a cast leaves from. Public so the aim marker traces the same line.</summary>
         public Vector3 MuzzlePoint { get { return Muzzle(); } }
-
-        float SizeScale(StrokeMetrics m)
-        {
-            return Mathf.Clamp(m.SizePixels / Mathf.Max(1f, sizeReferencePixels), sizeSpreadMin, sizeSpreadMax);
-        }
 
         /// <summary>
         /// Knocks a glyph out of the hand mid-draw: nothing is cast, nothing is spent.
@@ -1260,16 +1229,13 @@ namespace MageCast.Gestures
         /// The owner's side of a cast: everything a spell needs is decided here, where the aim is, and
         /// packed up so every machine can produce the same one.
         /// </summary>
-        void Cast(Spell spell, Vector3 direction, float precision, CastQuality quality, StrokeMetrics metrics,
-                  Vector3? from = null, float speed = 0f)
+        void Cast(Spell spell, Vector3 direction, CastQuality quality, Vector3? from = null, float speed = 0f)
         {
             CastData data = new CastData
             {
                 Speed = speed,
                 Spell = IndexOf(spell),
                 Quality = (byte)quality,
-                Precision = precision,
-                SizeScale = SizeScale(metrics),
                 Muzzle = from ?? Muzzle(),
                 Direction = direction,
                 Feet = transform.position,
@@ -1289,15 +1255,13 @@ namespace MageCast.Gestures
         /// shoves, slows or leaves patches. Everyone else's copy is there to be seen: it flies, bounces
         /// and flashes the same, and does nothing to anybody.
         ///
-        /// Quality scales what the spell has to give: a projectile gets bigger and faster, a lobbed one
-        /// leaves a wider patch, a barrier stands wider and longer. Same knob, different meaning.
+        /// The tier is all there is of how it was drawn: the same spell at the same tier is the same for everyone.
         /// </summary>
         public void SpawnCast(CastData data, bool authoritative)
         {
             Spell spell = SpellByIndex(data.Spell);
             CastQuality quality = (CastQuality)data.Quality;
-            float precision = data.Precision;
-            float sizeScale = data.SizeScale;
+            int tier = SpellTiers.Of(quality);
             Vector3 direction = data.Direction;
 
             if (data.Form == CastData.Vortex)
@@ -1343,10 +1307,7 @@ namespace MageCast.Gestures
             if (anim != null) anim.PlaySend(spell.kind == SpellKind.Barrier, data.LeftHand);
             bool crit = quality == CastQuality.Perfect;
 
-            // Damage comes from how precisely the shape was drawn. Size comes from how BIG it was
-            // drawn, which is not a mistake to avoid but a choice: a wide sweep costs time and screen
-            // space while the camera is frozen, and buys a fatter projectile.
-            float power = Mathf.Lerp(weakPower, perfectPower, precision);
+            float power = SpellTiers.Power[tier];
             float dealt = spell.damage * power;
 
             Color colour = crit ? Color.Lerp(spell.colour, Color.white, 0.4f) : spell.colour;
@@ -1370,8 +1331,7 @@ namespace MageCast.Gestures
 
                 // Every machine plants its own, and every one is solid: the server's stops the real
                 // shots, the rest stop the copies, so what you see blocked is what was blocked.
-                int barrierTier = SpellTiers.Of(quality);
-                if (barrierTier >= 3)
+                if (tier >= 3)
                 {
                     // tier III: a dome around the caster, going where they go; their own spells pass
                     CastShield.SpawnDome(transform, SpellTiers.DomeRadius, SpellTiers.DomeSeconds, colour,
@@ -1379,9 +1339,9 @@ namespace MageCast.Gestures
                                          attacker, Networked ? net : null, authoritative);
                     return;
                 }
-                bool second = barrierTier == 2;
+                bool second = tier == 2;
                 CastShield.Spawn(at, flat,
-                                 spell.barrierWidth * sizeScale * (second ? SpellTiers.WallWidthII : 1f),
+                                 spell.barrierWidth * (second ? SpellTiers.WallWidthII : 1f),
                                  spell.barrierHeight * (second ? SpellTiers.WallHeightII : 1f),
                                  SpellTiers.WallSeconds,
                                  colour,
@@ -1397,18 +1357,17 @@ namespace MageCast.Gestures
                              null, false);
 
             bool ballistic = spell.kind == SpellKind.Ballistic;
-            bool firstTier = SpellTiers.Of(quality) <= 1;
             Projectile shot = Projectile.Spawn(data.Muzzle, direction,
-                             data.Speed > 0f ? data.Speed : firstTier && spell.speedTierI > 0f ? spell.speedTierI : spell.speed,
-                             spell.radius * sizeScale,
+                             data.Speed > 0f ? data.Speed : tier <= 1 && spell.speedTierI > 0f ? spell.speedTierI : spell.speed,
+                             spell.radius,
                              spell.lifetime, colour, transform, power,
                              spell.gravity,
-                             ballistic ? spell.areaRadius * sizeScale : 0f,
-                             ballistic ? spell.areaLifetime * Mathf.Lerp(0.6f, 1.4f, precision) : 0f,
-                             spell.knockback * Mathf.Lerp(0.7f, 1.3f, precision),
+                             ballistic ? spell.areaRadius : 0f,
+                             ballistic ? spell.areaLifetime : 0f,
+                             spell.knockback * SpellTiers.Push[tier],
                              dealt,
-                             spell, sizeScale, authoritative, attacker);
-            if (shot != null) shot.SetTier(SpellTiers.Of(quality));
+                             spell, authoritative, attacker);
+            if (shot != null) shot.SetTier(tier);
             // your own shots, on your own machine, feed the accuracy numbers in the pause menu
             if (shot != null && (!Networked || net.IsOwner))
                 shot.CountForStats(IsBot ? spell.displayName + " (bots)" : spell.displayName);
@@ -1570,7 +1529,7 @@ namespace MageCast.Gestures
         /// the way the keys are asking to go, lower and further -- or, with none held, straight up. Everyone
         /// else is sent the cast for the gust at the feet.
         /// </summary>
-        void CastLeap(Spell spell, float precision, CastQuality quality)
+        void CastLeap(Spell spell, CastQuality quality)
         {
             int tier = SpellTiers.Of(quality);
             Vector3 feet = transform.position;
@@ -1585,8 +1544,6 @@ namespace MageCast.Gestures
             {
                 Spell = IndexOf(spell),
                 Quality = (byte)quality,
-                Precision = precision,
-                SizeScale = 1f,
                 Muzzle = Muzzle(),
                 Direction = moving ? way.normalized : transform.forward,
                 Feet = feet,
@@ -1637,7 +1594,7 @@ namespace MageCast.Gestures
         /// The owner's side of a spell that stands on the floor instead of flying -- an ice wall, a fire
         /// line, a vortex (<paramref name="form"/>): where it stands, packed up like any other cast.
         /// </summary>
-        void CastWall(Spell spell, Vector3 spot, float precision, CastQuality quality, byte form = CastData.Wall)
+        void CastWall(Spell spell, Vector3 spot, CastQuality quality, byte form = CastData.Wall)
         {
             Vector3 flat = spot - transform.position;
             flat.y = 0f;
@@ -1645,8 +1602,6 @@ namespace MageCast.Gestures
             {
                 Spell = IndexOf(spell),
                 Quality = (byte)quality,
-                Precision = precision,
-                SizeScale = 1f,
                 Muzzle = Muzzle(),
                 Direction = flat.sqrMagnitude > 0.0001f ? flat.normalized : transform.forward,
                 Feet = transform.position,

@@ -4,8 +4,7 @@ using UnityEngine;
 namespace MageCast.Gestures
 {
     /// <summary>
-    /// Everything another machine needs to produce the same spell: which one, how well it was drawn,
-    /// and exactly where it left from and went.
+    /// Everything another machine needs to produce the same spell: which one, its tier, and exactly where it left from and went.
     ///
     /// The caster decides all of it, including the aim. That keeps a shot where the shooter saw it
     /// go -- the alternative, re-aiming on the server from a camera it cannot see, would make every
@@ -15,8 +14,6 @@ namespace MageCast.Gestures
     {
         public byte Spell;          // GestureCaster spell index
         public byte Quality;        // CastQuality
-        public float Precision;
-        public float SizeScale;
         public Vector3 Muzzle;      // where a projectile leaves from
         public Vector3 Direction;
         public Vector3 Feet;        // where the caster stood -- a barrier is planted from here
@@ -49,8 +46,6 @@ namespace MageCast.Gestures
         {
             s.SerializeValue(ref Spell);
             s.SerializeValue(ref Quality);
-            s.SerializeValue(ref Precision);
-            s.SerializeValue(ref SizeScale);
             s.SerializeValue(ref Muzzle);
             s.SerializeValue(ref Direction);
             s.SerializeValue(ref Feet);

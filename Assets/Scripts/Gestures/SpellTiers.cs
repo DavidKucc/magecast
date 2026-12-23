@@ -6,8 +6,8 @@ namespace MageCast.Gestures
     /// <summary>
     /// How well a spell was drawn, as the three tiers it shows: I (Weak), II (Clean), III (Perfect).
     ///
-    /// Tiers add what a spell DOES, not just how hard it hits -- the damage itself only moves 0.8-1.2x
-    /// with precision. Tier I is the plain spell: its hit and nothing else, no patch, no bounce. Tier II
+    /// Tiers add what a spell DOES, not just how hard it hits -- the damage itself only goes up a little with
+    /// the tier (Power). Tier I is the plain spell: its hit and nothing else, no patch, no bounce. Tier II
     /// is the spell as designed. Tier III adds one thing on top that the opponent can see coming, since
     /// the tier is shown over the caster's head.
     ///
@@ -31,11 +31,14 @@ namespace MageCast.Gestures
     {
         public const float TopTierHold = 4f;
 
-        /// <summary>Precision a tier III is left with when it falls to II -- just under the III line.</summary>
-        public const float FallenPrecision = 0.84f;
-
-        /// <summary>Precision a tier II is left with when a hit knocks it to I -- just under the II line.</summary>
-        public const float KnockedPrecision = 0.64f;
+        /// <summary>
+        /// A spell's own damage and shove times this, by tier. One number a tier: how big the rune was drawn,
+        /// or how neat within its tier, changes nothing (David, 23 Dec 2026). They are what the middle of each
+        /// tier was worth while neatness still moved them (0.8-1.2x and 0.7-1.3x), so nothing got stronger or
+        /// weaker by it: fire 24 / 26 / 28 on a hit.
+        /// </summary>
+        public static readonly float[] Power = { 0f, 1f, 1.1f, 1.18f };
+        public static readonly float[] Push = { 0f, 1f, 1.15f, 1.27f };
 
         // Every element's own cooldown: a spell of the same element cannot be made again until this long
         // after the last one was sent. A rune of it finished sooner makes nothing (NOT READY) and the

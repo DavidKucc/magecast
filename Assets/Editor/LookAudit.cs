@@ -135,7 +135,7 @@ namespace MageCast.EditorTools
                         Spell what = hands.SpellByIndex(spell);
                         Vector3 start = look - across * (what.speed * 0.15f);
                         int before = Projectile.Live.Count;
-                        hands.SpawnCast(new CastData { Spell = spell, Quality = (byte)CastQuality.Clean, Precision = 0.75f, SizeScale = 1f, Muzzle = start,
+                        hands.SpawnCast(new CastData { Spell = spell, Quality = (byte)CastQuality.Clean, Muzzle = start,
                                                        Direction = across, Feet = start, Speed = spell == GestureCaster.EarthId ? 12f : 0f }, true);
                         if (Projectile.Live.Count <= before) continue;
                         Projectile p = Projectile.Live[Projectile.Live.Count - 1];
