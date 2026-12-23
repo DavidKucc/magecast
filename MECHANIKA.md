@@ -1,6 +1,6 @@
 # Mage Cast — o čem ta hra je
 
-Stav k 4. 10. 2026.
+Stav k 23. 12. 2026 (revize celé hry, viz `docs/revize.md`).
 
 Dokument je úvod do hry, ne specifikace. Je rozdělený na tři části, protože se snadno slijí do jedné:
 **co je postavené**, **co je rozhodnuté ale nepostavené** a **co je otevřené**. Čísla nejsou odhady —
@@ -221,9 +221,15 @@ Co vypadá jako průlet, ale je pravidlo:
 - **bot uhne**: úkrok na poslední chvíli, koule mine o kousek a její záře přes tělo vypadá jako zásah;
 - **na serveru** (ne ve vlastní hře) jsou i boti vzdálení, takže se projeví zpoždění sítě.
 
-Co zbývá: zpoždění sítě. Host rozhoduje zásah podle toho, kde cíl je teď. Hráč připojený přes síť ale
-vidí cíl o ping a vyhlazování pohybu pozadu (neměřeno), takže na běžící cíl musí mířit trochu víc
-dopředu. Zpětná kompenzace (lag compensation) zatím není.
+Co zbývá: zpoždění sítě. Host rozhoduje zásah podle toho, kde cíl je teď. Hráč připojený přes síť ho ale
+vidí pozadu, takže na běžící cíl musí mířit víc dopředu. **Změřeno 23. 12.** (`Tools/Arena/Build Lag Server`
+a `LagAudit`: server ve vlastním procesu, host v editoru, oba přes Relay, ping 73 ms, bez asistenta míření):
+- cíl je vidět o **134–142 ms** pozadu — 0,7 m u běžícího, 1,0 m u sprintujícího;
+- kdo míří přesně podle letu kouzla, trefí běžícího bleskem 1 ze 4 a ohněm 2 ze 4; 4 ze 4 až s předstihem
+  **navíc 0,10–0,20 s**;
+- z toho asi 70 ms dělá vyhlazování v síťové knihovně (`MaximumInterpolationTime` 0,1 s), ne ping: s 0,05 s je
+  cíl pozadu 86 ms, s 0,033 s 68 ms, a pohyb zůstane plynulý (rychlost na obrazovce kolísá o 0,09 místo 0,05 m/s).
+Zpětná kompenzace (lag compensation) zatím není.
 
 ## Když kouzlo netrefí člověka
 
@@ -234,7 +240,7 @@ led klouže, blesk se uzemní, vzduch zvedá.
 |---|---|---|---|
 | **oheň** | 16 | odrazí se jednou, zbyde 80 % | hořící plocha — 2,5 m, 5 s, 3/s |
 | **led** | 22 + zpomalení na 50 % na 1,2 s (každý tier) | nic | **kluzká plocha** — 3 m, 6 s |
-| **blesk** | 12 | nic | nic, uzemní se — **kromě ledu** |
+| **blesk** | 12 | nic, uzemní se | tier I nic, od II **elektrická plocha** — 2,2 m, 4 s; do ledu nebo vody výboj na každém tieru |
 | **vzduch** | odhoz + **shodí rozkreslené kouzlo** | výbuch 3 m, odfoukne od stěny | vzdušný proud — 2 m, 5 s, vyhodí ~2 m |
 | **země** | 20 + otřes kolem | otřes u stěny | otřes + ohrada (od II, ne na kamenech a zdech) |
 
@@ -291,7 +297,7 @@ a výběr mezi nimi byl nudný):
 | blesk | **proti kouzlení** — nekreslíš a kouzlo v ruce se vybíjí, životy nebere |
 | země | **terén** — kamenná ohrada, přes kterou se nedá projít ani střílet nízko |
 
-**Proč zrovna tak.** Oheň se odráží, aby šlo trefit někoho za krytem — kolem rohu. Blesk nedělá nic,
+**Proč zrovna tak.** Oheň se odráží, aby šlo trefit někoho za krytem — kolem rohu. Blesk do zdi nedělá nic,
 protože se mu skoro nedá uhnout, a jeho cenou je, že musí trefit člověka — nebo led. Vzduch vyhazuje
 z krytu i do vzduchu, a kdo letí, letí po předvídatelné dráze — tam ho najde blesk. A led bere
 schopnost uhýbat, takže kdo na něm kreslí, je terč; a je to plocha, na kterou blesk čeká.
@@ -313,6 +319,13 @@ schopnost uhýbat, takže kdo na něm kreslí, je terč; a je to plocha, na kter
 - **Velikost ploch roste s velikostí glyfu** (0,7–1,4×), stejně jako velikost střely.
 - **Plocha končí na hraně toho, na čem leží.** Dopadne-li kousek od kraje platformy, je u kraje
   rovně uříznutá a nevisí do vzduchu — a kdo stojí dole pod hranou, toho nezasáhne.
+- **A končí u zdi (od 23. 12.).** Podlaha pod zdí pokračuje a plocha dřív s ní: oheň u metrové zdi pálil toho,
+  kdo stál za ní, v plné síle (24,7 za 5 s, teď 0). Bariéra a ledová stěna ji neříznou — přijdou a odejdou,
+  zem zůstává *(otevřené: má bariéra zastavit i hořící plochu, která leží pod ní?)*.
+- **Kryt platí pro každý výbuch (od 23. 12.).** Splash, otřes i výbuch ohně III zastaví zeď, bariéra a kopule.
+  Výbuch ohně III dřív prošel vším: 14 životů mágovi uvnitř vlastní kopule.
+- **Vzduch do zdi odfoukne jen ty na straně, kam dopadl (od 23. 12.).** Kdo stál za zdí, toho to dřív přitáhlo
+  na její zadní stranu a dostal náraz za 12.
 - **Plocha leží na kopci jako na kopci.** Na nerovné zemi (tráva ve Valley, rampa) kopíruje terén a
   zabírá ho celý; utne ji jen schod nebo hrana (víc než ~40° mezi dvěma body čtvrt metru od sebe).
   Kdo v ní stojí, se počítá podle výšky plochy tam, kde stojí. (Do 13. 10. byla plocha placatý disk,
@@ -359,14 +372,20 @@ Deska krytu postavená ve směru míření. **Blokuje z obou stran**, i vlastní
 **zastaví, neodráží se** — bariéra, která by vracela oheň střelci, by byla odměna za to, že na tebe
 někdo střílí.
 
+Staví se na podlahu, na které stojíš, 2,4 m před tebe (od 23. 12.: dřív ji někdo stojící na tom místě zvedl na
+svou hlavu, 1,9 m nad zem, a pod mostem vyrostla na mostě).
+
 **Opotřebovává se.** Každý zásah ubere tolik, kolik by dal hráči, krát podle prvku:
 
 | prvek | krát | čistý zásah ubere |
 |---|---|---|
-| oheň | 1,5 | 44 |
-| led | 1,0 | 39 |
-| blesk | 0,5 | 8 |
+| oheň | 1,5 | 26 (III 42, výbuch 1,5×) |
+| led | 1,0 | 24 |
+| země | 1,3 | 29 |
+| blesk | 0,5 | 7 |
 | vzduch | vždy 3 | 3 |
+
+(Změřeno 23. 12. na tieru II; do té doby tu stála čísla z doby, kdy oheň ubíral 22 a led 30.)
 
 Výdrž je **90** (do 14. 10. 60) krát tier: stěna tieru I 0,8× (72), tieru II 1,4× (126), kopule 1,6×
 (144). Stěna stojí **8 s** (dřív 6), kopule **6 s** (dřív 4,5). Bariéra je od teď ten silný, vytrvalý
@@ -523,7 +542,7 @@ odhodil hráče směrem od ní.
 
 **Runa Thurisaz** (trn): stonek shora dolů, v půlce trn doprava a zpátky, dolů ke kořeni — jeden tah. Žádná
 jiná runa nemá čtyři čáry „dolů, šikmo doprava dolů, šikmo doleva dolů, dolů“, rozpoznávač ji mezi
-ostatními neplete (60 z 60 se šumem, přesnost 0,87 jako u ostatních). Cvičný cíl `F8`.
+ostatními neplete, ale vychází o dost hůř než ostatní (viz Kvalita tahu). Cvičný cíl `F8`.
 
 **Kámen hozený obloukem přes kryt** — chybělo kouzlo na někoho zalezlého za zdí, oheň to uměl jen
 odrazem kolem rohu. Hází se o **40° výš**, než je přímka k cíli, a takovou rychlostí, aby dopadl
@@ -611,8 +630,9 @@ roh se počítá jako jeden roh, cuknutí na začátku nebo na konci se zahodí.
 délek. Hotové čáry se hned kreslí **narovnané** — ve stopě i v runě nad hlavou, kterou vidí soupeř.
 
 Změřeno na stovkách strojově „ručně“ kreslených run (`Tools/Arena/Rune Recognition Bench`): pečlivě
-100 %, průměrně 98–100 %, odfláknutě 78–89 % (zbytek většinou fizzle). Kolečka nevyjdou nikdy, náhodné
-klikyháky v 6 %. Perfect dá jen pečlivá kresba.
+100 %, průměrně 96–100 %, odfláknutě 79–94 % (zbytek většinou fizzle). **Výjimka je Thurisaz (země):**
+průměrně 71 %, odfláknutě 42 % (změřeno 23. 12.; má čtyři čáry a krátký trn, který se ztratí). Kolečka
+nevyjdou nikdy, náhodné klikyháky v 8 %. Perfect dá jen pečlivá kresba.
 
 Původní $P (mračno bodů) zůstává v tréninku na `F7` pro porovnání.
 
@@ -942,7 +962,7 @@ na úpatí neviditelná hranice. Polovina otočená o 180°, tým B na +z, tým 
   Audit teď u nízkého vyvýšení (do 1,3 m) měří od země, na kterou se seskočí: Valley PASS (nejhůř 7,4 m),
   Temple 4,7 m, Crossing 4,8 m; dosažitelná místa beze změny.
 
-**Pohyb:** chůze 5,0 m/s, sprint (Shift) 7,2 m/s. Rozjezd do klusu ~0,3 s, do sprintu ~0,5 s, zastavení ~0,2 s, otočka úhybu ~0,5 s (setrvačnost ~0,4 m), zatáčka o 90° ~0,3 s; změna směru je oblouk, ne zlom, aby se dal soupeř předvídat. Ve vzduchu se dá skok jen trochu ovlivnit. Měří to `Tools/Arena/Audit Movement`. Sprint stojí staminu (žlutý pruh nad životy):
+**Pohyb:** chůze 5,0 m/s, sprint (Shift) 7,2 m/s. Rozjezd do klusu ~0,3 s, do sprintu ~0,5 s, zastavení ~0,2 s, otočka úhybu ~0,5 s (setrvačnost ~0,4 m), zatáčka o 90° ~0,3 s; změna směru je oblouk, ne zlom, aby se dal soupeř předvídat. Ve vzduchu se dá skok jen trochu ovlivnit. Měří to `Tools/Arena/Audit Movement`, chůzi po mapách `Audit Walking`. Od 23. 12.: skok je 1,35 m při jakékoli snímkové frekvenci (dřív 1,29 při 60 a 1,16 při 20 snímcích/s), hlava se nedrží stropu (dřív až 0,68 s) a z rampy nebo schodů se běží po zemi (dřív 66–95 % cesty dolů ve vzduchu, bez zatáčení a brzdění). **Z mapy se nedá ven:** vnější zdi drží tělo v jakékoli výšce, kouzla přes ně létají dál; kdo by se přesto dostal pod svět, padne („went down“) a vrátí se na spawn. Sprint stojí staminu (žlutý pruh nad životy):
 plná vydrží 4 s sprintu, doplní se za 3,5 s od chvíle, kdy přestaneš (s pauzou 0,8 s). Když ji
 vyčerpáš, sprintovat jde znovu až od 30 %. Skok z běhu vpřed (i bez Shiftu) má animaci skoku z běhu. Tvrdý dopad (pád z ~3 m a víc) v pohybu je
 kotoul.
@@ -958,8 +978,8 @@ ruce zůstává) a přímý zásah tě pustí dolů. Na 2,8 m zeď ani na 4 m pa
 **Běžný zásah trhne rukou.** Do rozkresleného tahu se přimíchá odchylka a zbytek dořeší hodnocení
 kvality. Žádné nové pravidlo, žádné nové UI. Důsledek: pod palbou sešleš slabé kouzlo, v krytu silné.
 *(Postavená je jen polovina: vzduch kresbu shodí celou. Tohle trhnutí rukou u ostatních kouzel zatím ne.
-Ve dvou už to vyzkoušet jde.)* **Už nakreslené a držené kouzlo je
-nedotknutelné** — riziko je v kreslení, ne v držení.
+Ve dvou už to vyzkoušet jde.)* (Původně mělo být už nakreslené kouzlo nedotknutelné; od zavedení tierů
+přímý zásah srazí držené kouzlo o tier.)
 
 **Minimální vzdálenost odjištění** (~3 m), aby se nedalo spamovat z bezprostřední blízkosti.
 
