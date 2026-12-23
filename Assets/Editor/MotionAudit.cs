@@ -65,7 +65,7 @@ namespace MageCast.EditorTools
 
         public static bool Running { get { return queue.Count > 0; } }
 
-        static readonly string[] All = { "gait jog", "gait sprint", "gait holding", "change", "turn", "ground", "stairs", "jump", "wall", "hit", "cast", "climb" };
+        static readonly string[] All = { "gait jog", "gait sprint", "gait holding", "headings", "change", "turn", "ground", "stairs", "jump", "wall", "hit", "cast", "climb" };
 
         /// <summary>
         /// Starts it and returns at once. <paramref name="group"/>: comma-separated parts, or null for all. At 30 frames
@@ -114,11 +114,12 @@ namespace MageCast.EditorTools
                 case "gait jog": Gait(false, false); break;
                 case "gait sprint": Gait(true, false); break;
                 case "gait holding": AsBot(() => Gait(false, true)); break;
+                case "headings": Headings(); break;
                 case "change": Changes(); break;
                 case "turn": Turns(); break;
                 case "ground": Ground(); break;
                 case "jump": Jumps(); break;
-                case "wall": Walls(); break;
+                case "wall": Walls(); Along(); break;
                 case "hit": Hits(); break;
                 case "cast": AsBot(Casts); break;
                 case "climb": Climbs(); break;
@@ -482,6 +483,37 @@ namespace MageCast.EditorTools
             }
         }
 
+        /// <summary>
+        /// Between the eight ways the keys go: the body turns to what the crosshair is on, so next to a wall it goes any way
+        /// against its own front. How much the feet slide, all the way round, come to from the forward and the backward side.
+        /// </summary>
+        static void Headings()
+        {
+            var ways = new List<float>();
+            for (int h = 0; h < 90; h += 15) ways.Add(h);
+            for (int h = 90; h < 140; h += 5) ways.Add(h);
+            for (int h = 140; h <= 180; h += 10) ways.Add(h);
+            foreach (float from in new[] { 0f, 180f })
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    string line = ""; float worst = 0f, sum = 0f, at = 0f;
+                    foreach (float h in ways)
+                    {
+                        Clear(); film.Clear();
+                        Vector2 first = Rotated(from * side), then = Rotated(h * side);
+                        Press(first.x, first.y); Step(25);
+                        Press(then.x, then.y); Step(60); Go(1.2f);          // a change of way takes two thirds of a second
+                        float body = Flat(film[film.Count - 1].Root - film[0].Root) / ((film.Count - 1) * Dt), down;
+                        float part = 100f * Slip(0, film.Count, out down) / Mathf.Max(0.1f, body);
+                        line += " " + h.ToString("0") + ":" + part.ToString("0"); sum += part;
+                        if (part > worst) { worst = part; at = h; }
+                    }
+                    Say("to the " + (side > 0f ? "right" : "left") + ", coming from " + (from > 0f ? "backing off" : "a run"), "the feet slide by " + (sum / ways.Count).ToString("0") + " % of the body's speed on average, "
+                        + worst.ToString("0") + " % at most (" + at.ToString("0") + " deg); deg:%" + line);
+                }
+        }
+        static Vector2 Rotated(float deg) { return new Vector2(Mathf.Sin(deg * Mathf.Deg2Rad), Mathf.Cos(deg * Mathf.Deg2Rad)); }
+
         static void Changes()
         {
             Action<string, Action, Action, float> trial = (name, before, then, after) =>
@@ -834,6 +866,25 @@ namespace MageCast.EditorTools
                 }
                 Say("off a 2.4 m block, turning " + turn + " deg/s, 8 runs", "a foot snaps by " + N1(snap) + " cm at most (" + where + ")");
             }
+        }
+
+        /// <summary>Held against a wall at an angle the body goes along it, slower and not where the keys say: do the feet go with it.</summary>
+        static void Along()
+        {
+            foreach (var key in new[] { new Vector2(0, 1), new Vector2(1, 0), new Vector2(0, -1), new Vector2(-1, 0) })
+                foreach (float push in new[] { 35f, 50f, 65f })
+                {
+                    Clear(); film.Clear();
+                    Box(0f, 1.5f, 3.5f, 60f, 3f, 1f);
+                    float keys = Mathf.Atan2(key.x, key.y) * Mathf.Rad2Deg;
+                    Put(-6f, 1.8f, push - keys); Step(10);
+                    Press(key.x, key.y); Step(50); Go(1.2f);
+                    float body = Flat(film[film.Count - 1].Root - film[0].Root) / ((film.Count - 1) * Dt), down, slip = Slip(0, film.Count, out down);
+                    float heads = Mathf.DeltaAngle(film[film.Count - 1].Yaw, 90f), legs = 0f;
+                    foreach (Frame f in film) legs += f.Speed / film.Count;
+                    Say("along a wall, keys " + keys + ", " + push + " deg off it", "body " + N(body) + " m/s, " + heads.ToString("0") + " deg off its front, feet on the ground slide " + N(slip) + " m/s ("
+                        + (100f * slip / Mathf.Max(0.1f, body)).ToString("0") + " %), a foot down " + (100f * down).ToString("0") + " % of the time; " + Snaps(2, film.Count));
+                }
         }
 
         static void Walls()
