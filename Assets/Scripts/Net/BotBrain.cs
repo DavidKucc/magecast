@@ -81,6 +81,9 @@ namespace MageCast
         float strafeSign = 1f, strafeSwitchAt;
         Vector3 stuckFrom;
         float stuckCheckAt;
+        int stuckFor;                   // checks in a row
+        Vector3 asideDir;
+        float asideUntil;
         Vector3 wanderGoal;
         float wanderUntil;
         float facing;
@@ -480,18 +483,27 @@ namespace MageCast
                 if (target != null) self.AimPoint.Value = last + Vector3.up * 1.3f;
             }
 
+            if (Time.time < asideUntil) { want = asideDir; sprint = false; }
+
             // a shot it saw coming: a step aside, whatever else it was doing
             if (Time.time < dodgeUntil) { want = dodgeDir; sprint = false; }
 
-            // stuck against something: hop and change sides
+            // stuck against something: hop and change sides; and if that was no help, walk off to the side or
+            // back for a moment, as a person would, instead of hopping at it for ever
             if (Time.time >= stuckCheckAt)
             {
                 if (want.sqrMagnitude > 0.1f && (pos - stuckFrom).sqrMagnitude < 0.09f)
                 {
-                    motor.ScriptedJump = true;
                     strafeSign = -strafeSign;
                     repathAt = 0f;
+                    if (++stuckFor < 2) motor.ScriptedJump = true;
+                    else
+                    {
+                        asideDir = Quaternion.Euler(0f, Rand(80f, 280f), 0f) * want;
+                        asideUntil = Time.time + 0.9f;
+                    }
                 }
+                else stuckFor = 0;
                 stuckFrom = pos;
                 stuckCheckAt = Time.time + 1f;
             }
@@ -526,8 +538,9 @@ namespace MageCast
             if (corner >= path.corners.Length)
             {
                 // The walkable surface ran out before the goal -- the top of a block it was thrown onto
-                // (a launch pad), with no way down but a step off the edge: so, off the edge.
-                if (path.status == NavMeshPathStatus.PathPartial && pos.y - goal.y > 1.5f)
+                // (a launch pad), with no way down but a step off the edge: so, off the edge. Anything it could
+                // not have walked down: from 1.5 m, as it was, a bot stood idle on the 1.2 m terraces.
+                if (path.status == NavMeshPathStatus.PathPartial && pos.y - goal.y > 0.6f)
                     return Flat(goal - pos).normalized;
                 return Vector3.zero;
             }
