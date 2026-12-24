@@ -2229,6 +2229,7 @@ namespace MageCast.Gestures
             float textW = cardSmall.CalcSize(new GUIContent(Text)).x;
             float keyW = Mathf.Max(22f, keyCap.CalcSize(new GUIContent("LMB")).x + 10f);
             float x = centre - (keyW + 6f + textW) * 0.5f;
+            MenuArt.RoundRect(new Rect(x - 8f, y - 4f, keyW + 6f + textW + 18f, 26f), new Color(0.045f, 0.05f, 0.072f, 0.82f), 13f);
             x = Key(x, y, "LMB", true) + 6f;
             cardSmall.normal.textColor = new Color(1f, 1f, 1f, 0.9f);
             GUI.Label(new Rect(x, y, textW + 4f, 18f), Text, cardSmall);
@@ -2241,7 +2242,7 @@ namespace MageCast.Gestures
             {
                 Spell spell = SpellFor(hintRunes[i]);
                 bool able = BlockLeft(spell, foreign) <= SpellTiers.QueueWindow;
-                x = Chip(x, y + 26f, spell.displayName, able ? spell.colour : new Color(0.5f, 0.5f, 0.54f));
+                x = Chip(x, y + 28f, spell.displayName, able ? spell.colour : new Color(0.5f, 0.5f, 0.54f));
             }
         }
 

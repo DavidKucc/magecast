@@ -36,7 +36,7 @@ namespace MageCast.Gestures
 
         /// <summary>A line as long as the rune's longest, in metres.</summary>
         const float LineMetres = 0.8f;
-        const float Width = 0.055f;
+        const float Width = 0.07f;
         const float FadeSeconds = 0.4f;
         const float ShatterSeconds = 0.55f;
         /// <summary>The last stretch, over which it flickers: about to go.</summary>
@@ -44,6 +44,12 @@ namespace MageCast.Gestures
 
         static readonly Color Pale = new Color(0.92f, 0.94f, 1f, 0.95f);
         static readonly Color Lit = new Color(1f, 0.84f, 0.45f, 1f);
+        /// <summary>
+        /// The edge round every line. One looks up at it, and behind it is the sky: pale lines alone could hardly be
+        /// told from it (24 Dec).
+        /// </summary>
+        static readonly Color Edge = new Color(0.05f, 0.04f, 0.14f, 1f);
+        const float EdgeWidth = 0.1f;
 
         static ushort lastId;
         static Material material;
@@ -55,6 +61,7 @@ namespace MageCast.Gestures
         float bornAt;
 
         LineRenderer line, end;
+        readonly List<LineRenderer> edges = new List<LineRenderer>();       // behind the lines, the ring and the shards
         float goneAt = -1f;
         bool claimed;                   // taken or broken, as against having run out of time
         bool shattered;
@@ -257,6 +264,8 @@ namespace MageCast.Gestures
             shattered = true;
             if (line != null) line.enabled = false;
             if (end != null) end.enabled = false;
+            foreach (LineRenderer e in edges) e.enabled = false;
+            edges.Clear();
             for (int i = 1; i < corners.Length; i++)
             {
                 Vector2 a = corners[i - 1] * LineMetres, b = corners[i] * LineMetres, middle = (a + b) * 0.5f;
@@ -267,6 +276,7 @@ namespace MageCast.Gestures
                 l.positionCount = 2;
                 l.SetPosition(0, a - middle);
                 l.SetPosition(1, b - middle);
+                Edged(l);
                 shards.Add(l);
                 Vector2 out2 = middle.sqrMagnitude > 1e-4f ? middle.normalized : Vector2.up;
                 flying.Add(new Vector3(out2.x * 1.3f + (i % 2 == 0 ? 0.4f : -0.4f), out2.y * 0.8f + 0.9f, 0f));
@@ -290,7 +300,21 @@ namespace MageCast.Gestures
             l.sharedMaterial = material;
             l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             l.receiveShadows = false;
+            l.sortingOrder = 1;
             return l;
+        }
+
+        /// <summary>The same line once more behind it, wider and dark.</summary>
+        void Edged(LineRenderer over)
+        {
+            var go = new GameObject("Edge");
+            go.transform.SetParent(over.transform, false);
+            LineRenderer e = Line(go, over.widthMultiplier + EdgeWidth);
+            e.sortingOrder = 0;
+            e.loop = over.loop;
+            e.positionCount = over.positionCount;
+            for (int i = 0; i < over.positionCount; i++) e.SetPosition(i, over.GetPosition(i));
+            edges.Add(e);
         }
 
         void Build()
@@ -298,6 +322,7 @@ namespace MageCast.Gestures
             line = Line(gameObject, Width);
             line.positionCount = corners.Length;
             for (int i = 0; i < corners.Length; i++) line.SetPosition(i, corners[i] * LineMetres);
+            Edged(line);
 
             // the loose end: where the next line goes on from
             var tip = new GameObject("LooseEnd");
@@ -310,8 +335,9 @@ namespace MageCast.Gestures
             for (int i = 0; i < Points; i++)
             {
                 float a = i / (float)Points * Mathf.PI * 2f;
-                end.SetPosition(i, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * 0.075f);
+                end.SetPosition(i, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * 0.09f);
             }
+            Edged(end);
             Show();
         }
 
@@ -348,14 +374,17 @@ namespace MageCast.Gestures
             bool lit = Pointed == this && goneAt < 0f;
             Color c = lit ? Lit : Pale;
             c.a *= alpha;
+            Color dark = new Color(Edge.r, Edge.g, Edge.b, Edge.a * alpha);
+            foreach (LineRenderer e in edges) e.startColor = e.endColor = dark;
             if (shattered)
             {
                 foreach (LineRenderer s in shards) s.startColor = s.endColor = c;
                 return;
             }
-            line.startColor = new Color(c.r, c.g, c.b, c.a * 0.6f);
+            line.startColor = new Color(c.r, c.g, c.b, c.a * 0.75f);
             line.endColor = c;
-            line.widthMultiplier = Width * (lit ? 1.5f : 1f);
+            line.widthMultiplier = Width * (lit ? 1.3f : 1f);
+            if (edges.Count > 0) edges[0].widthMultiplier = line.widthMultiplier + EdgeWidth;
             end.startColor = end.endColor = new Color(Lit.r, Lit.g, Lit.b, c.a);
             float beat = 1f + 0.35f * Mathf.Sin(Time.time * 7f);
             end.transform.localScale = Vector3.one * (lit ? 1.5f * beat : beat);
