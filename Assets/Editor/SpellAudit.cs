@@ -83,6 +83,8 @@ namespace MageCast.EditorTools
             add("hanging let go", HangingLetGo);
             add("hanging cooldowns", HangingCooldowns);
             add("hanging broken", HangingBroken);
+            add("bots sharp", () => BotsAtIt(1f));
+            add("bots dull", () => BotsAtIt(0f));
             add("speed", Speeds);
             for (int t = 1; t <= 3; t++) { int k = t; add("wall " + SpellTiers.Roman(k), () => Walls(k)); }
             foreach (string cover in new[] { "open", "a 1 m stone wall", "a barrier", "an ice wall" }) { string k = cover; add("cover " + k, () => BehindCover(k)); }

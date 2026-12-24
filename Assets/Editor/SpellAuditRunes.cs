@@ -1005,5 +1005,98 @@ namespace MageCast.EditorTools
                 Hands(me).Interrupt();
             }
         }
+
+        // ---------------------------------------------------------------- bots at it
+
+        /// <summary>Whether bots do these things themselves, the whole brain running: a sharp one, and none at 0 %.</summary>
+        static void BotsAtIt(float skill)
+        {
+            float was = BotBrain.Skill;
+            bool ignored = BotBrain.IgnoreHumans;
+            BotBrain.Skill = skill;
+            BotBrain.IgnoreHumans = false;
+            BotBrain brain = foe.GetComponent<BotBrain>();
+            GestureCaster h = Hands(foe);
+            string at = " at " + N(skill * 100f) + " %";
+            try
+            {
+                // an air shot thrown from 14 m at a bot that has just begun a rune
+                int trials = 0, steady = 0, caught = 0;
+                for (int n = 0; n < 16; n++)
+                {
+                    Clear();
+                    Put(foe, 0f, 14f, 180f);
+                    brain.enabled = true;
+                    bool began = false;
+                    for (int f = 0; f < 600 && !began; f++) { Step(1); began = h.BotDrawing; }
+                    if (!began) { brain.enabled = false; continue; }
+                    Step(12);
+                    trials++;
+                    Throw(me, Air, 2, At(Hand.x, Hand.y, Hand.z), Chest(foe));
+                    bool got = false;
+                    float locked = 0f;
+                    for (int f = 0; f < 60; f++)
+                    {
+                        Step(1);
+                        got |= h.Steady;
+                        foreach (byte s in Attacks) locked = Mathf.Max(locked, h.LockLeft(h.SpellByIndex(s)));
+                    }
+                    if (got) steady++; else if (locked > 0f) caught++;
+                    brain.enabled = false;
+                }
+                Check("air from 14 m at a bot drawing" + at, skill > 0.9f ? "baited more than a third of the time" : "never baited",
+                      steady + " of " + trials + " baited, " + caught + " locked by it", trials > 8 && (skill > 0.9f ? steady * 3 > trials : steady == 0));
+
+                // somebody's rune hanging 5 m off
+                int taken = 0, made = 0;
+                trials = 0;
+                for (int n = 0; n < 12; n++)
+                {
+                    Clear();
+                    Put(foe, 0f, 12f, 180f);
+                    brain.enabled = true;
+                    Seconds(0.6f);
+                    if (h.BotBusy) { typeof(GestureCaster).GetMethod("ClearHeld", Hidden).Invoke(h, null); if (h.BotDrawing) h.Interrupt(); }
+                    trials++;
+                    int before = GestureCaster.MadeFromHanging, up = HangingRune.TakenUp;
+                    HangingRune.Spawn(HangingRune.NextId(), HangingRune.Sized(new[] { Vector2.zero, new Vector2(-0.85f, -0.53f) }), At(2f, 3.4f, 7f), 4f, third.AttackerId);
+                    Seconds(5f);
+                    if (HangingRune.TakenUp > up) taken++;
+                    if (GestureCaster.MadeFromHanging > before) made++;
+                    brain.enabled = false;
+                }
+                Check("somebody's rune hanging 5 m from a bot" + at, skill > 0.9f ? "finished more than a third of the time" : "left alone",
+                      taken + " of " + trials + " taken up, " + made + " finished", skill > 0.9f ? made * 3 > trials : taken == 0);
+
+                // what it throws at somebody who keeps holding a fire
+                int fires = 0, others = 0;
+                Clear();
+                Put(foe, 0f, 10f, 180f);
+                brain.enabled = true;
+                var known = new HashSet<Projectile>();
+                for (int f = 0; f < 60 * 40; f++)
+                {
+                    if (Hands(me).HeldTier == 0) Hold(me, Fire, 2);
+                    me.GetComponent<Health>().ResetToFull();
+                    foe.GetComponent<Health>().ResetToFull();
+                    Step(1);
+                    foreach (Projectile p in Projectile.Live)
+                        if (p != null && p.Owner == foe.transform && known.Add(p))
+                        {
+                            Spell s = (Spell)typeof(Projectile).GetField("spell", Hidden).GetValue(p);
+                            if (s == h.SpellByIndex(Fire)) fires++; else others++;
+                        }
+                }
+                brain.enabled = false;
+                Check("40 s against somebody who holds fire all the time" + at, skill > 0.9f ? "hardly any fire" : "fire like anything else",
+                      fires + " fires and " + others + " others", skill > 0.9f ? fires * 8 <= others : fires > 0);
+            }
+            finally
+            {
+                brain.enabled = false;
+                BotBrain.Skill = was;
+                BotBrain.IgnoreHumans = ignored;
+            }
+        }
     }
 }
