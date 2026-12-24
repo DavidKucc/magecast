@@ -54,6 +54,10 @@ namespace MageCast
 
         bool soakSpent;
 
+        /// <summary>The next rune cannot be knocked out of the hand (GestureCaster.Steady): sparks round the hands, for everyone.</summary>
+        public readonly NetworkVariable<bool> Steady = new NetworkVariable<bool>(false,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
         /// <summary>Pulling up onto a ledge, for everyone else's animator: the edge (w = the floor below)
         /// and the direction into the wall. Written before Climbing, so they are there when it turns on.</summary>
         public readonly NetworkVariable<Vector4> ClimbEdge = new NetworkVariable<Vector4>(Vector4.zero,
@@ -198,6 +202,8 @@ namespace MageCast
             health.Changed += OnHealthChanged;
             health.Died += OnDied;
             Held.OnValueChanged += OnHeldChanged;
+            Steady.OnValueChanged += OnSteadyChanged;
+            if (Steady.Value) SteadyHands.Show(gameObject, true);
             ApplyAlive(!health.IsDead);
         }
 
@@ -207,6 +213,7 @@ namespace MageCast
             health.Changed -= OnHealthChanged;
             health.Died -= OnDied;
             Held.OnValueChanged -= OnHeldChanged;
+            Steady.OnValueChanged -= OnSteadyChanged;
 
             if (Local == this)
             {
@@ -241,7 +248,7 @@ namespace MageCast
                 ClimbInto.Value = motor.ClimbInto;
             }
             if (motor != null) Climbing.Value = motor.IsClimbing;
-            if (caster != null) { Holding.Value = caster.HeldSpell != null; Held.Value = InHand(); }
+            if (caster != null) { Holding.Value = caster.HeldSpell != null; Held.Value = InHand(); Steady.Value = caster.Steady; }
 
             if (pendingPoints.Count > 0 && Time.time >= nextStrokeSend) FlushStroke();
         }
@@ -250,6 +257,28 @@ namespace MageCast
         {
             HeldSince = Time.time;
             soakSpent = false;
+        }
+
+        void OnSteadyChanged(bool was, bool now) { SteadyHands.Show(gameObject, now); }
+
+        /// <summary>What only the owner's machine can tell, said over their head on every screen.</summary>
+        public enum Said : byte { Baited, Unbroken }
+
+        public void OwnerSays(Said what)
+        {
+            if (!IsSpawned) return;
+            Steady.Value = caster.Steady;
+            if (IsServer) SaysClientRpc(what); else SaysServerRpc(what);
+        }
+
+        [ServerRpc]
+        void SaysServerRpc(Said what) { SaysClientRpc(what); }
+
+        [ClientRpc]
+        void SaysClientRpc(Said what)
+        {
+            if (what == Said.Baited) caster.ShowBaited();
+            else WorldPopups.Word(transform, "UNBROKEN", SteadyHands.Gold, true);
         }
 
         /// <summary>Owner: what <see cref="Held"/> should say.</summary>
@@ -307,7 +336,7 @@ namespace MageCast
         void StrokeBeginClientRpc()
         {
             if ((IsOwner && !IsBot) || glyph == null) return;
-            glyph.Begin();
+            glyph.Begin(Steady.Value);
         }
 
         [ClientRpc]
@@ -556,7 +585,7 @@ namespace MageCast
         }
         public void SendSlow(float multiplier, float duration) { if (IsServer) SlowClientRpc(multiplier, duration, ToOwner()); }
         public void SendLaunch(float upSpeed) { if (IsServer) LaunchClientRpc(upSpeed, ToOwner()); }
-        public void SendInterrupt(bool locksSchool) { if (IsServer) InterruptClientRpc(locksSchool, ToOwner()); }
+        public void SendInterrupt(bool locksSchool, bool byFoe) { if (IsServer) InterruptClientRpc(locksSchool, byFoe, ToOwner()); }
         public void SendStagger() { if (IsServer) StaggerClientRpc(ToOwner()); }
         public void SendToss(Vector3 along, float upSpeed) { if (IsServer) TossClientRpc(along, upSpeed, ToOwner()); }
         public void SendSlide(Vector3 push) { if (IsServer) SlideClientRpc(push, ToOwner()); }
@@ -578,7 +607,7 @@ namespace MageCast
         void LaunchClientRpc(float upSpeed, ClientRpcParams p = default) { if (IsOwner) motor.Launch(upSpeed); }
 
         [ClientRpc]
-        void InterruptClientRpc(bool locksSchool, ClientRpcParams p = default) { if (IsOwner) caster.Interrupt(locksSchool); }
+        void InterruptClientRpc(bool locksSchool, bool byFoe, ClientRpcParams p = default) { if (IsOwner) caster.Interrupt(locksSchool, byFoe); }
 
         [ClientRpc]
         void StaggerClientRpc(ClientRpcParams p = default) { if (IsOwner) caster.Staggered(); }
@@ -672,6 +701,7 @@ namespace MageCast
         void ApplyAlive(bool alive)
         {
             if (body != null) body.enabled = alive;
+            if (!alive && caster != null) caster.LoseSteady();
             if (IsOwner && !IsBot) GameInput.LocalDead = !alive;
         }
 

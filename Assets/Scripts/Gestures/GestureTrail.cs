@@ -21,19 +21,20 @@ namespace MageCast.Gestures
 
         readonly List<Vector2> points = new List<Vector2>();
         readonly List<Vector2> shown = new List<Vector2>();
-        Color strokeColour;
+        Color strokeColour, resting;
 
         protected override void Awake()
         {
             base.Awake();
-            strokeColour = idleColour;
+            strokeColour = resting = idleColour;
             raycastTarget = false;
         }
 
-        public void Begin()
+        /// <summary><paramref name="idle"/>: the colour while it reads as nothing yet, if not the usual one.</summary>
+        public void Begin(Color? idle = null)
         {
             points.Clear();
-            strokeColour = idleColour;
+            strokeColour = resting = idle ?? idleColour;
             SetVerticesDirty();
         }
 
@@ -46,7 +47,7 @@ namespace MageCast.Gestures
         /// <summary>Recolour to the spell currently being matched, or back to neutral when nothing fits.</summary>
         public void SetPreview(Color? colour)
         {
-            strokeColour = colour ?? idleColour;
+            strokeColour = colour ?? resting;
             SetVerticesDirty();
         }
 

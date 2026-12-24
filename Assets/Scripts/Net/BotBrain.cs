@@ -107,6 +107,7 @@ namespace MageCast
         Vector2[] rune;
         float drawStarted, drawLength, holdUntil, nextCastAt;
         int pointsSent;
+        float letGoAt = -1f, letGoUntil;    // throwing the rune away before an air shot gets to it, and when that hits
         bool sameJudged;                // has seen that the target holds the element it is about to throw
 
         // What skill does. Novice = 1 - skill. The aim, the lead and the runes move with the slider all
@@ -324,6 +325,16 @@ namespace MageCast
                 dodgeUntil = Time.time + Rand(0.35f, 0.55f);
                 Dodges++;
             }
+            if (letGoAt > 0f && Time.time >= letGoAt)
+            {
+                letGoAt = -1f;
+                if (phase == Phase.Drawing && hands.BotDrawing)
+                {
+                    hands.BotCancelDraw();
+                    phase = Phase.Idle;
+                    nextCastAt = letGoUntil + Rand(0.05f, 0.25f);
+                }
+            }
             if (dodgeAt > 0f || Time.time < dodgeUntil) return;
 
             Vector3 me = transform.position + Vector3.up * 1.1f;
@@ -348,7 +359,17 @@ namespace MageCast
                 if (toShot.magnitude > 6f && Vector3.Angle(ahead, new Vector3(toShot.x, 0f, toShot.z)) > ViewHalfAngle) continue;
 
                 judged.Add(p);
-                if (tHit < Reaction + 0.1f) continue;                           // too late to do anything
+                if (tHit < Reaction + 0.05f) continue;                          // too late to do anything
+
+                // An air shot while it is drawing is after the rune. A sharp bot lets go of it in time: the air is
+                // wasted, and the next rune cannot be interrupted (GestureCaster.Baited).
+                if (p.IsGust && phase == Phase.Drawing && letGoAt < 0f && !hands.Steady && rnd.NextDouble() < 0.75f * Skill)
+                {
+                    letGoAt = Time.time + Reaction;
+                    letGoUntil = Time.time + tHit;
+                    break;
+                }
+                if (tHit < Reaction + 0.1f) continue;
                 if (rnd.NextDouble() > 0.7f - 0.6f * Novice) continue;          // did not react
 
                 Vector3 side = Vector3.Cross(Vector3.up, new Vector3(v.x, 0f, v.z).normalized);
@@ -695,7 +716,8 @@ namespace MageCast
 
             bool onConductor = SpellZone.ConductorAt(target.transform.position) != null;
             // the rune over their head reads only from fighting distance, for a bot as for you
-            bool drawing = target.Drawing.Value && distance <= Sight.ReadRange;
+            // (a rune in steady hands cannot be knocked out: the sparks round them say so)
+            bool drawing = target.Drawing.Value && !target.Steady.Value && distance <= Sight.ReadRange;
             Add(options, fire, 4f);
             Add(options, ice, distance < 18f ? 3f : 1.5f);
             // the clever spell for the moment -- lightning into ice, air at somebody drawing -- is seen

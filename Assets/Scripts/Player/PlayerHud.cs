@@ -275,6 +275,10 @@ namespace MageCast
             if (GetComponent<Burning>() != null) x = Chip(x, y, "BURNING", new Color(1f, 0.5f, 0.15f));
             if (GetComponent<Wet>() != null) x = Chip(x, y, "WET", new Color(0.45f, 0.75f, 1f));
             if (GetComponent<Frozen>() != null) x = Chip(x, y, "FROZEN", new Color(0.75f, 0.95f, 1f));
+            // the next rune (or this one) cannot be knocked out of the hand; the seconds left to begin it
+            GestureCaster hands = GetComponent<GestureCaster>();
+            if (hands != null && hands.Steady)
+                x = Chip(x, y, hands.SteadyLeft > 0f ? "STEADY HANDS  " + hands.SteadyLeft.ToString("0.0") : "STEADY HANDS", SteadyHands.Gold);
         }
 
         float Chip(float x, float y, string text, Color c)

@@ -66,6 +66,14 @@ namespace MageCast.Gestures
         /// </summary>
         public const float SchoolLock = 3.5f;
 
+        // Steady hands: throw a rune away (RMB) and have an enemy's interrupt land on you within BaitWindow -- it
+        // was meant for that rune -- and the next rune you begin within SteadySeconds cannot be knocked out of
+        // your hand: not by air, not by an earth III, not by a shock patch. Once, for that one rune. So an
+        // interrupt can be baited, as in WoW (Precognition); the answer to it is to wait and see.
+        /// <summary>From the rune thrown away to the hit: a flight of 10-12 m and a moment to make up one's mind.</summary>
+        public const float BaitWindow = 0.8f;
+        public const float SteadySeconds = 4f;
+
         /// <summary>The role of a spell, by its id (GestureCaster.BarrierId...). Special: the portal, one day.</summary>
         public static SpellRole RoleOf(byte spellId)
         {

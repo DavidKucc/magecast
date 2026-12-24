@@ -76,6 +76,7 @@ namespace MageCast.EditorTools
             foreach (byte spell in Attacks) { byte k = spell; add("same " + Names[k], () => SameElement(k)); }
             add("same other", OtherElement);
             add("same cases", SameElementCases);
+            add("bait", BaitedInterrupts);
             add("speed", Speeds);
             for (int t = 1; t <= 3; t++) { int k = t; add("wall " + SpellTiers.Roman(k), () => Walls(k)); }
             foreach (string cover in new[] { "open", "a 1 m stone wall", "a barrier", "an ice wall" }) { string k = cover; add("cover " + k, () => BehindCover(k)); }
@@ -234,6 +235,7 @@ namespace MageCast.EditorTools
                     ((System.Collections.IDictionary)typeof(GestureCaster).GetField(f, Hidden).GetValue(hands)).Clear();
                 if (hands.HeldTier > 0) typeof(GestureCaster).GetMethod("ClearHeld", Hidden).Invoke(hands, null);
                 if (hands.BotDrawing) hands.Interrupt();
+                hands.LoseSteady();
                 PlayerMotor m = p.GetComponent<PlayerMotor>();
                 m.ScriptedMove = Vector2.zero;
                 m.ScriptedSprint = false;

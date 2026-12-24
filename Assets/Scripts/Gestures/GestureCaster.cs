@@ -369,7 +369,7 @@ namespace MageCast.Gestures
             // is spent; LMB has to be pressed again to start over.
             if (drawing && Input.GetMouseButtonDown(cancelButton))
             {
-                AbortDraw("CANCELLED", StrokeOutcome.Cancelled);
+                CancelDraw();
                 return;
             }
 
@@ -405,6 +405,7 @@ namespace MageCast.Gestures
             stroke.Clear();
             strokeLength = 0f;
             previewId = null;
+            BeginSteady();
 
             cam.LookEnabled = false;
             motor.SpeedMultiplier = castMoveSpeed;
@@ -418,7 +419,7 @@ namespace MageCast.Gestures
 
             cursor = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
             stroke.Add(cursor);
-            trail.Begin();
+            trail.Begin(steadyDraw ? SteadyHands.Gold : (Color?)null);
             trail.Push(cursor);
 
             if (Networked)
@@ -497,6 +498,8 @@ namespace MageCast.Gestures
             motor.JumpLocked = false;
             trail.Clear();
             if (anim != null) anim.SetDrawing(false);
+
+            EndSteady(strokeLength >= minStrokeLength);
 
             if (strokeLength < minStrokeLength)
             {
@@ -850,6 +853,9 @@ namespace MageCast.Gestures
         public bool BotDrawing { get { return drawing; } }
         public bool BotCanStart { get { return !drawing && !holding && Time.time >= fizzleUntil; } }
 
+        /// <summary>The bot throws away the rune it is drawing, as a person does with the right button.</summary>
+        public void BotCancelDraw() { if (drawing) CancelDraw(); }
+
         void BotTick()
         {
             if (holding && heldQuality == CastQuality.Perfect && Time.time >= heldTopTierUntil) FallToTierTwo();
@@ -865,6 +871,7 @@ namespace MageCast.Gestures
             drawing = true;
             stroke.Clear();
             strokeLength = 0f;
+            BeginSteady();
             motor.SpeedMultiplier = castMoveSpeed;
             motor.SprintLocked = true;
             motor.JumpLocked = true;
@@ -876,14 +883,19 @@ namespace MageCast.Gestures
         public void BotStrokePoint(Vector2 point)
         {
             if (!drawing) return;
+            if (stroke.Count > 0) strokeLength += Vector2.Distance(stroke[stroke.Count - 1], point) * BotScreen;
             stroke.Add(point);                 // kept, so an interrupt can read it like a person's
             if (Networked) net.OwnerStrokePoint(point);
         }
+
+        /// <summary>A bot draws in screen heights; its strokes are as long as on a screen this high, in pixels.</summary>
+        const float BotScreen = 900f;
 
         /// <summary>The rune is finished: a fizzle, or the spell is in the hand at the given quality.</summary>
         public void BotFinishDraw(Spell spell, CastQuality quality)
         {
             if (!drawing) return;              // knocked out of the hand meanwhile
+            EndSteady(true);
             drawing = false;
             motor.JumpLocked = false;
             if (anim != null) anim.SetDrawing(false);
@@ -977,6 +989,76 @@ namespace MageCast.Gestures
         /// <summary>Where a cast leaves from. Public so the aim marker traces the same line.</summary>
         public Vector3 MuzzlePoint { get { return Muzzle(); } }
 
+        // ---------------------------------------------------------------- steady hands
+        //
+        // Thrown away a rune, and an enemy's interrupt came for it all the same (SpellTiers.BaitWindow): the next
+        // rune cannot be knocked out of the hand. Judged on the owner's machine, which knows when the button went
+        // down. Gold sparks round the hands (SteadyHands) tell everybody, while it is there to be used.
+
+        /// <summary>For measuring: interrupts wasted on a rune already thrown away, and runes that held on this machine.</summary>
+        public static int Baits, Unbrokens;
+
+        float cancelledAt = -99f;       // when a rune worth interrupting was thrown away
+        float steadyUntil = -99f;
+        bool steadyDraw;                // the rune being drawn now cannot be knocked out of the hand
+        bool heldOn;                    // ...and has already withstood something
+
+        /// <summary>The rune being drawn, or the next one, cannot be interrupted by a spell.</summary>
+        public bool Steady { get { return steadyDraw || Time.time < steadyUntil; } }
+        /// <summary>Seconds left to begin that rune; 0 once it is being drawn.</summary>
+        public float SteadyLeft { get { return steadyDraw ? 0f : Mathf.Max(0f, steadyUntil - Time.time); } }
+
+        void BeginSteady()
+        {
+            steadyDraw = Time.time < steadyUntil;
+            heldOn = false;
+        }
+
+        /// <summary>The draw is over. A flick, or a menu in the way, was no rune: it is still there for the next one.</summary>
+        void EndSteady(bool used)
+        {
+            if (steadyDraw && used) steadyUntil = -99f;
+            steadyDraw = false;
+        }
+
+        /// <summary>Gone with the life it belonged to.</summary>
+        public void LoseSteady()
+        {
+            steadyDraw = false;
+            steadyUntil = cancelledAt = -99f;
+        }
+
+        /// <summary>An interrupt landed where a rune had just been thrown away.</summary>
+        void Baited()
+        {
+            cancelledAt = -99f;                 // one for one
+            Combat.Health life = GetComponent<Combat.Health>();
+            if (life != null && life.IsDead) return;
+            steadyUntil = Time.time + SpellTiers.SteadySeconds;
+            Baits++;
+            Headline("STEADY HANDS", SteadyHands.Gold, 1.6f);
+            if (Networked) net.OwnerSays(PlayerNet.Said.Baited);
+            else ShowBaited();
+        }
+
+        /// <summary>The rune withstood an interrupt. Said once a rune: a shock patch tries four times a second.</summary>
+        void HoldOn()
+        {
+            if (heldOn) return;
+            heldOn = true;
+            Unbrokens++;
+            if (Networked) net.OwnerSays(PlayerNet.Said.Unbroken);
+            else WorldPopups.Word(transform, "UNBROKEN", SteadyHands.Gold);
+        }
+
+        /// <summary>What everybody sees and hears of a baited interrupt; the sparks go with PlayerNet.Steady.</summary>
+        public void ShowBaited()
+        {
+            WorldPopups.Word(transform, "BAITED", SteadyHands.Gold, true);
+            SpellFx.Entry ward = SpellFx.ByName("BARRIER");
+            if (ward != null) SpellFx.OneShot(ward.raise, transform.position + Vector3.up * 1.1f, 0.3f, 0.9f);
+        }
+
         /// <summary>
         /// Knocks a glyph out of the hand mid-draw: nothing is cast, nothing is spent.
         ///
@@ -988,13 +1070,19 @@ namespace MageCast.Gestures
         /// <paramref name="locksSchool"/>: knocked out by somebody's spell (air, a shock patch), not by a
         /// menu or a ledge. Then the element that could already be read from the rune so far is locked
         /// for <see cref="SpellTiers.SchoolLock"/> -- interrupt late, when the rune is plain to see, and it
-        /// costs more than the time spent drawing.
+        /// costs more than the time spent drawing. <paramref name="byFoe"/>: the spell was somebody else's shot, not
+        /// the ground nor one's own -- the kind that can be baited (<see cref="Baited"/>).
         /// </summary>
-        public void Interrupt(bool locksSchool = false)
+        public void Interrupt(bool locksSchool = false, bool byFoe = false)
         {
             // somebody else's player: their own machine has to let go of the glyph
-            if (Networked && !net.IsOwner) { net.SendInterrupt(locksSchool); return; }
-            if (!drawing) return;
+            if (Networked && !net.IsOwner) { net.SendInterrupt(locksSchool, byFoe); return; }
+            if (!drawing)
+            {
+                if (byFoe && Time.time - cancelledAt <= SpellTiers.BaitWindow) Baited();
+                return;
+            }
+            if (locksSchool && steadyDraw) { HoldOn(); return; }
 
             Spell read = null;
             if (locksSchool)
@@ -1009,6 +1097,13 @@ namespace MageCast.Gestures
             AbortDraw("INTERRUPTED - " + read.displayName + " LOCKED", StrokeOutcome.Interrupted, index, 1);
         }
 
+        /// <summary>Changed your mind: the rune is thrown away. If there was something to see of it, it can be a bait.</summary>
+        void CancelDraw()
+        {
+            if (strokeLength >= minStrokeLength) cancelledAt = Time.time;
+            AbortDraw("CANCELLED", StrokeOutcome.Cancelled);
+        }
+
         /// <summary>
         /// Drops a glyph in progress with nothing cast. The right button has to be let go and pressed
         /// again to draw -- until then the mouse is back to aiming, even with the button still held.
@@ -1019,6 +1114,7 @@ namespace MageCast.Gestures
             if (!drawing) return;
 
             // the undo of BeginDraw, minus any grading: there is no stroke left to grade
+            EndSteady(outcome == StrokeOutcome.Cancelled && strokeLength >= minStrokeLength);
             drawing = false;
             stroke.Clear();
             strokeLength = 0f;

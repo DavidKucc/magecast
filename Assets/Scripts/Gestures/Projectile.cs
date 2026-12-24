@@ -119,6 +119,8 @@ namespace MageCast.Gestures
         bool watery;
         public bool IsWater { get { return watery; } }
         bool IsAir { get { return spell != null && spell.groundEffect == GroundEffect.Updraft; } }
+        /// <summary>An air shot, the kind thrown at somebody to knock a rune out of their hand (BotBrain).</summary>
+        public bool IsGust { get { return IsAir; } }
         bool IsLightning { get { return spell != null && spell.chargeDamage > 0f; } }
         bool IsEarth { get { return spell != null && spell.groundEffect == GroundEffect.Rubble; } }
 
@@ -680,7 +682,7 @@ namespace MageCast.Gestures
                     // Being shoved takes the hand off the glyph -- there is nothing left to salvage. A
                     // spell already drawn and HELD is untouched: the risk lives in drawing, not holding.
                     GestureCaster caster = motor.GetComponent<GestureCaster>();
-                    if (caster != null) caster.Interrupt(true);
+                    if (caster != null) caster.Interrupt(true, true);
                 }
 
             }
@@ -1261,7 +1263,8 @@ namespace MageCast.Gestures
                 {
                     motor.ApplySlow(0f, SpellTiers.QuakeStagger);
                     GestureCaster hands = motor.GetComponent<GestureCaster>();
-                    if (hands != null) hands.Interrupt(true);
+                    // one's own earth is no bait
+                    if (hands != null) hands.Interrupt(true, owner == null || motor.transform != owner);
                 }
             }
         }

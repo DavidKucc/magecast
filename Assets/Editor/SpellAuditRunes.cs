@@ -263,5 +263,236 @@ namespace MageCast.EditorTools
                 hands.BotStrokePoint(Vector2.Lerp(c[k], c[k + 1], along - k) * 0.16f);
             }
         }
+
+        // ---------------------------------------------------------------- a baited interrupt
+
+        /// <summary>How long after it is thrown an air shot from the hand knocks a rune out of the foe's, in frames.</summary>
+        static int AirFlight(int tier)
+        {
+            Clear();
+            Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+            Throw(me, Air, tier, At(Hand.x, Hand.y, Hand.z), Chest(foe));
+            for (int f = 1; f < 120; f++) { Step(1); if (!Hands(foe).BotDrawing) return f; }
+            return -1;
+        }
+
+        /// <summary>
+        /// The foe draws most of a fire and throws it away <paramref name="before"/> seconds before an air shot
+        /// lands on them. Whether the hands are steady after it.
+        /// </summary>
+        static bool Bait(int tier, float before, int flight)
+        {
+            Clear();
+            Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+            int lead = Mathf.RoundToInt(before / dt);                  // frames from the button to the hit
+            if (lead >= flight)
+            {
+                Hands(foe).BotCancelDraw();
+                if (lead > flight) Step(lead - flight);
+                Throw(me, Air, tier, At(Hand.x, Hand.y, Hand.z), Chest(foe));
+                Step(flight + 3);
+            }
+            else
+            {
+                Throw(me, Air, tier, At(Hand.x, Hand.y, Hand.z), Chest(foe));
+                if (flight > lead) Step(flight - lead);
+                Hands(foe).BotCancelDraw();
+                Step(lead + 3);
+            }
+            return Hands(foe).Steady;
+        }
+
+        /// <summary>The first share of a fire is up in steady hands; <paramref name="hit"/> comes; is it still being drawn?</summary>
+        static void Withstands(string what, Action hit, float seconds)
+        {
+            Clear();
+            Steadied(foe);
+            Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+            Step(1);
+            hit();
+            Seconds(seconds);
+            GestureCaster h = Hands(foe);
+            bool still = h.BotDrawing;
+            float locked = h.LockLeft(h.SpellByIndex(Fire));
+            h.BotFinishDraw(h.SpellByIndex(Fire), CastQuality.Clean);
+            Check("steady hands drawing a fire, and " + what, "the rune is finished", (still ? "still drawing" : "knocked out") + ", fire locked " + N(locked) + " s, then in the hand " + InHand(foe),
+                  still && locked <= 0f && h.HeldTier == 2);
+            Check("...and that was the one", "not steady any more", h.Steady ? "steady" : "not steady", !h.Steady);
+        }
+
+        static void Steadied(PlayerNet p)
+        {
+            GestureCaster h = Hands(p);
+            typeof(GestureCaster).GetField("cancelledAt", Hidden).SetValue(h, Time.time);
+            h.Interrupt(true, true);
+        }
+
+        static void BaitedInterrupts()
+        {
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                int flight = AirFlight(tier);
+                foreach (float before in new[] { 0.02f, 0.1f, 0.3f, 0.5f, 0.75f, 0.85f, 1.2f, 2f })
+                {
+                    bool steady = Bait(tier, before, flight);
+                    bool want = before < SpellTiers.BaitWindow;
+                    Check("air " + SpellTiers.Roman(tier) + " landing " + N(before) + " s after the rune was thrown away", want ? "steady hands" : "nothing", steady ? "steady hands" : "nothing", steady == want);
+                }
+            }
+
+            // only what would have knocked a rune out
+            foreach (byte spell in new[] { Fire, Ice, Bolt, Earth })
+                for (int tier = 1; tier <= 3; tier++)
+                {
+                    Clear();
+                    Projectile p = null;
+                    Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+                    p = Throw(me, spell, tier, At(0f, 1.35f, 4.6f), Chest(foe));
+                    Hands(foe).BotCancelDraw();
+                    Seconds(0.7f);
+                    bool want = spell == Earth && tier == 3;
+                    Check(Names[spell] + " " + SpellTiers.Roman(tier) + " right after the rune was thrown away", want ? "steady hands" : "nothing", Hands(foe).Steady ? "steady hands" : "nothing", Hands(foe).Steady == want);
+                }
+
+            GestureCaster h = Hands(foe);
+            int air = AirFlight(2);
+
+            Clear();
+            h.BotBeginDraw();
+            h.BotStrokePoint(Vector2.zero);
+            h.BotStrokePoint(new Vector2(0.04f, 0f));                   // 36 px of the 60 it takes
+            h.BotCancelDraw();
+            Throw(me, Air, 2, At(Hand.x, Hand.y, Hand.z), Chest(foe));
+            Step(air + 3);
+            Check("air after a flick of the pen, no rune to see", "nothing", h.Steady ? "steady hands" : "nothing", !h.Steady);
+
+            Clear();
+            Throw(me, Air, 2, At(Hand.x, Hand.y, Hand.z), Chest(foe));
+            Step(air + 3);
+            Check("air at somebody who drew nothing", "nothing", h.Steady ? "steady hands" : "nothing", !h.Steady);
+
+            Clear();
+            Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+            h.BotCancelDraw();
+            Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+            Throw(me, Air, 2, At(Hand.x, Hand.y, Hand.z), Chest(foe));
+            Step(air + 3);
+            Check("thrown away, and already drawing the next when the air lands", "interrupted, fire locked", (h.BotDrawing ? "still drawing" : "out of the hand") + ", locked " + N(h.LockLeft(h.SpellByIndex(Fire))) + " s"
+                  + (h.Steady ? ", steady" : ""), !h.BotDrawing && !h.Steady && h.LockLeft(h.SpellByIndex(Fire)) > 3f);
+
+            Clear();
+            Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+            h.BotCancelDraw();
+            Throw(foe, Earth, 3, At(0f, 3f, 5f), At(0f, 0f, 5f));
+            Seconds(0.6f);
+            Check("one's own earth III at one's own feet", "no bait", h.Steady ? "steady hands" : "nothing", !h.Steady);
+
+            Clear();
+            Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+            h.BotCancelDraw();
+            Patch(GroundEffect.Shock, 0f, 6f);
+            Seconds(0.7f);
+            Check("a shock patch underfoot", "no bait", h.Steady ? "steady hands" : "nothing", !h.Steady);
+
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                int k = tier;
+                Withstands("an air " + SpellTiers.Roman(k) + " lands", () => Throw(me, Air, k, At(Hand.x, Hand.y, Hand.z), Chest(foe)), 0.6f);
+            }
+            Withstands("an earth III lands on them", () => Throw(me, Earth, 3, At(Hand.x, Hand.y, Hand.z), Chest(foe)), 1.6f);
+            Withstands("a shock patch lies under them for 2 s", () => Patch(GroundEffect.Shock, 0f, 6f, 2.5f, 2f), 2.2f);
+
+            // the shove is not taken away
+            {
+                Clear();
+                Steadied(foe);
+                Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+                Vector3 stood = Local(foe);
+                Throw(me, Air, 2, At(Hand.x, Hand.y, Hand.z), Chest(foe));
+                Seconds(0.6f);
+                Check("an air II at steady hands still shoves", "over 2 m", N((Local(foe) - stood).magnitude) + " m", (Local(foe) - stood).magnitude > 2f);
+            }
+
+            // for one rune, begun in time
+            foreach (float wait in new[] { 0f, 2f, 3.9f, 4.1f })
+            {
+                Clear();
+                Steadied(foe);
+                if (wait > 0f) Seconds(wait);
+                Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+                Throw(me, Air, 2, At(Hand.x, Hand.y, Hand.z), Chest(foe));
+                Seconds(0.6f);
+                bool want = wait < SpellTiers.SteadySeconds;
+                Check("begun " + N(wait) + " s after the bait", want ? "cannot be knocked out" : "knocked out", h.BotDrawing ? "still drawing" : "knocked out", h.BotDrawing == want);
+            }
+            {
+                Clear();
+                Steadied(foe);
+                Draw3(foe, GestureTemplates.Kenaz, 1f);
+                h.BotFinishDraw(h.SpellByIndex(Fire), CastQuality.Clean);
+                h.BotDrop();
+                Draw3(foe, GestureTemplates.Laguz, 0.8f);
+                Throw(me, Air, 2, At(Hand.x, Hand.y, Hand.z), Chest(foe));
+                Seconds(0.6f);
+                Check("the rune after that one", "knocked out", h.BotDrawing ? "still drawing" : "knocked out", !h.BotDrawing);
+
+                Clear();
+                Steadied(foe);
+                h.BotBeginDraw();
+                h.BotCancelDraw();
+                Check("a flick does not use it up", "still steady", h.Steady ? "steady" : "gone", h.Steady);
+                Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+                h.BotCancelDraw();
+                Check("a rune thrown away does", "gone", h.Steady ? "steady" : "gone", !h.Steady);
+
+                Clear();
+                Steadied(foe);
+                Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+                h.Interrupt();
+                Check("a menu or a ledge still takes the hand off it, and leaves it for the next", "not drawing, steady", (h.BotDrawing ? "drawing" : "not drawing") + (h.Steady ? ", steady" : ", gone"), !h.BotDrawing && h.Steady);
+
+                Clear();
+                Draw3(foe, GestureTemplates.Kenaz, 0.8f);
+                h.BotCancelDraw();
+                int baits = GestureCaster.Baits;
+                Throw(me, Air, 1, At(-0.1f, 1.35f, 0.5f), Chest(foe));
+                Throw(third, Air, 1, At(0.1f, 1.35f, 0.5f), Chest(foe));
+                Step(air + 5);
+                Near("two airs at one rune thrown away: baits", 1f, GestureCaster.Baits - baits, 0f);
+
+                Clear();
+                Steadied(foe);
+                foe.GetComponent<Health>().TakeDamage(5000f, me.AttackerId);
+                Step(3);
+                Check("dead", "gone with the life", h.Steady ? "steady" : "gone", !h.Steady);
+                Seconds(3.5f);
+            }
+
+            // what is seen of it: the sparks while it is there, and nothing left behind after
+            {
+                Clear();
+                Steadied(foe);
+                Step(3);
+                bool there = foe.GetComponent<SteadyHands>() != null && foe.Steady.Value;
+                Seconds(SpellTiers.SteadySeconds + 1f);
+                bool gone = foe.GetComponent<SteadyHands>() == null && !foe.Steady.Value && GameObject.Find("Steady") == null;
+                Check("the sparks round the hands", "there, and gone with it", (there ? "there" : "missing") + ", " + (gone ? "gone" : "left behind"), there && gone);
+            }
+
+            // the player's own hands
+            {
+                Clear();
+                Put(foe, 0f, 6f, 180f);
+                GestureCaster mine = Hands(me);
+                typeof(GestureCaster).GetMethod("BeginDraw", Hidden).Invoke(mine, null);
+                typeof(GestureCaster).GetField("strokeLength", Hidden).SetValue(mine, 200f);
+                typeof(GestureCaster).GetMethod("CancelDraw", Hidden).Invoke(mine, null);
+                Throw(foe, Air, 2, At(0f, 1.35f, 5.5f), Chest(me));
+                Step(air + 5);
+                Check("the player throws a rune away and the air lands", "steady hands, free to move", (mine.Steady ? "steady" : "nothing") + ", speed x" + N(Body(me).SpeedMultiplier),
+                      mine.Steady && Body(me).SpeedMultiplier == 1f && !Body(me).SprintLocked);
+                mine.LoseSteady();
+            }
+        }
     }
 }

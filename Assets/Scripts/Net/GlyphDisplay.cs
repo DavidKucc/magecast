@@ -52,12 +52,13 @@ namespace MageCast
             line.enabled = false;
         }
 
-        public void Begin()
+        /// <summary><paramref name="steady"/>: this one cannot be knocked out of the hand -- gold while it forms.</summary>
+        public void Begin(bool steady = false)
         {
             raw.Clear();
             points.Clear();
             finished = false;
-            colour = Forming;
+            colour = steady ? SteadyHands.Gold : Forming;
             fadeFrom = -1f;
             Apply(1f);
         }
