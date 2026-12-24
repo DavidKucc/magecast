@@ -60,7 +60,8 @@ Kouzlo letí **z ruky na straně, kam kamera kouká přes rameno** — výchozí
 myši** přehodí kameru přes druhé rameno a kouzla pak letí z levé ruky (animace je zrcadlená).
 
 **Zrušit kreslení** jde kdykoli **pravým tlačítkem** — nic se nesešle a nic se nespotřebuje. Stejně skončí
-kreslení, když tě trefí vzduch.
+kreslení, když tě trefí vzduch. Co jsi stihl nakreslit, zůstane chvíli **viset ve vzduchu** a může to dokreslit
+kdokoli — viz [Tři triky s runou](#tři-triky-s-runou-od-24-12-na-zkoušku).
 
 ---
 
@@ -526,6 +527,58 @@ dolů jako střela, jako dřív).
   Boti neskáčou.
 
 **Otevřené:** vlastní vzdušná plocha tě pořád vyhodí na 4 m. Jestli ji skok nahradí, rozhodne David.
+
+## Tři triky s runou (od 24. 12., na zkoušku)
+
+Tři nové způsoby, jak soupeře přechytračit. Všechny stojí na tom, co už ve hře je: runa je vidět, dá se zrušit
+a dá se přerušit. Každý má protihru. **Čísla jsou první odhad** — žádný člověk je zatím nezkusil; všechna jsou na jednom
+místě v `SpellTiers.cs`.
+
+### Runa visící ve vzduchu
+
+**Zahozená (pravým tlačítkem) nebo soupeřem vyražená runa zůstane 4 s viset tam, kde se kreslila, a dokreslit ji
+může kdokoli.** Přerušíš soupeře a sešleš jeho kouzlo — nebo necháš runu viset jako návnadu a čekáš, kdo pro ni přijde.
+
+- **jak ji dokreslit:** přijít na **7 m**, zamířit na ni (rozsvítí se zlatě, pod zaměřovačem je „LMB finish the rune“ a názvy
+  kouzel, která z ní můžou být) a držet levé. Pero začíná na jejím volném konci (kroužek). Dál je to runa jako každá jiná:
+  nad hlavou ji vidí všichni, vzduch ji vyrazí, tier dostane **celá** — staré čáry i nové,
+- **vždycky zbývá něco dokreslit:** když už to celá runa byla, poslední čára odpadne. Z „<“ (oheň) zůstane jedna čára, a ta může být
+  oheň i blesk; z jedné svislé čáry jde led, vzduch, bariéra i země,
+- **aspoň jedna nová čára:** jinak (cuknutí, zrušení, menu nebo šplhání) se runa vrátí, kde visela, a zbývá jí, co by jí zbývalo,
+- **visí nad hlavou autora** (střed 3,4 m nad zemí, pod stropem níž), takže se na ni musí podívat nahoru a **autor od ní musí o 2 m
+  poodejít**. Schválně: nikdo tak omylem nenaváže na starou runu, když chtěl začít novou,
+- **cizí runa nečeká na tvůj cooldown prvku** (ani při tvoření, ani při odeslání); zámek školy a GCD platí. Vlastní runa se řídí vším
+  jako vždycky — po přerušení je tvůj prvek 3,5 s zamčený, takže soupeř má náskok a tobě na ni zbude půl vteřiny,
+- **protihra:** vidí ji všichni a z každé dálky, a **jakékoli kouzlo, které jí proletí** (do 0,55 m od středu), ji rozbije a letí dál,
+- jedna na hráče (nová vezme starou), kdo dřív přijde, ten ji má — rozhoduje server. Smrt autora jí nevadí,
+- **nevisí** po cuknutí, po FIZZLE a po menu, a rozsype se v **šokovém poli** a od **vlastní země III**.
+
+### Stejný prvek v ruce tě kryje
+
+**Trefí tě střela toho prvku, který držíš v ruce: zmizí obě** („ABSORBED“). Žádné poškození, hoření, zpomalení, odhoz, výbuch,
+skok blesku, ohrada ani plocha — a máš prázdnou ruku. Na tierech nezáleží (I pohltí III i naopak), voda je pořád led.
+
+- jen **přímý zásah do těla**: výbuch vedle, otřes země, plochy, čáry, vlna ani ledová stěna ne,
+- cooldown to nestojí — kouzlo jsi neposlal,
+- dvě střely najednou: jednu pohltí, druhá zasáhne,
+- **protihra:** co držíš, svítí nad tebou (do 18 m) — hodit něco jiného. Bariéra v ruce nekryje nic (nikdo ji nehází).
+
+### Vylákané přerušení
+
+**Zahodíš rozkreslenou runu a do 0,8 s tě trefí soupeřův vzduch (nebo země III): „BAITED“ a máš pevné ruce.** Runu, kterou
+začneš do 4 s, ti žádné kouzlo nepřeruší — vzduch, země III ani šokové pole.
+
+- **jednou** a jen na tu jednu runu; cuknutí ji nespotřebuje, zahození ano,
+- odhoz zůstává, nebere se jen runa z ruky,
+- za jedno zahození jedna odměna; vlastní země ani šokové pole se nepočítají (nikdo na tebe nic nevyplýtval),
+- když už zase kreslíš a vzduch doletí až teď, přeruší tě normálně — kdo nepočkal, nevylákal,
+- **protihra:** kolem rukou létají **zlaté jiskry** a runa nad hlavou je zlatá, vidí to všichni. Počkat 4 s, nebo hodit něco jiného než vzduch.
+
+Runa zahozená jako návnada na vzduch zůstane viset jako každá jiná, takže oba triky jdou udělat naráz.
+
+**Boti** (podle dovednosti): prvek, který cíl drží, nehodí (a když ho už mají v ruce, zahodí ho); když při kreslení vidí
+letět vzduch, runu pustí a nechají ho přijít naprázdno; na pevné ruce vzduchem nehází; cizí runu si všimnou do 14 m a když ji
+stihnou, dojdou ji dokreslit. Schválně do visících run nestřílejí.
 
 ## Voda a mokrý (WET)
 
