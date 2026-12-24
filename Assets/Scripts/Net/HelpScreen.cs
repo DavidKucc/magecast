@@ -111,8 +111,7 @@ namespace MageCast
             "2.  Pusť - kouzlo máš v ruce. Nahoře vlevo vidíš, co a v jakém tieru (I / II / III).\n" +
             "3.  Klikni levým - kouzlo letí tam, kam míříš (hned při stisku).\n" +
             "     Klikni pravým - kouzlo zahodíš a ruku máš prázdnou.\n\n" +
-            "Pravé tlačítko během kreslení - zruší rozkreslenou runu (zůstane chvíli viset ve vzduchu).\n" +
-            "Levé tlačítko se zaměřovačem na runě visící ve vzduchu - dokreslíš ji. Víc v Pravidlech.\n" +
+            "Pravé tlačítko během kreslení - zruší rozkreslenou runu.\n" +
             "Kliknutí kolečkem myši - kamera přeskočí přes druhé rameno a kouzla letí z druhé ruky (výchozí je pravá).\n" +
             "S kouzlem v ruce jen jdeš (70 % rychlosti) a nedá se sprintovat.\n\n" +
             "<b>Ostatní</b>\n" +
@@ -161,12 +160,6 @@ namespace MageCast
             "<b>Soupeř tě čte</b>\n" +
             "Tvoje runa se kreslí nad tvou hlavou a jakmile kouzlo vznikne, objeví se nad tebou i jeho název s tierem " +
             "(FIRE III). Kreslení tě vystavuje - a soupeř to vidí.\n\n" +
-            "<b>Runa ve vzduchu</b>\n" +
-            "Runa, kterou zahodíš pravým tlačítkem nebo ti ji vyrazí soupeřovo kouzlo, zůstane " + SpellTiers.HangSeconds + " s viset tam, kde se kreslila. " +
-            "Dokreslit ji může kdokoli: přijď na " + SpellTiers.HangReach + " m, zamiř na ni (rozsvítí se a ukáže, co z ní může být) a drž levé tlačítko - " +
-            "pokračuješ od jejího svítícího konce. Aspoň jednu čáru musíš přidat, jinak zůstane viset. Tier dostane celá runa jako každá jiná.\n" +
-            "Cizí runa nečeká na tvůj cooldown prvku; zámek a GCD platí. Kouzlo, které do ní vletí, ji rozbije a letí dál. " +
-            "Každý může mít ve vzduchu jednu. Šokové pole a vlastní země ji rozsypou rovnou.\n\n" +
             "<b>Stejný prvek v ruce</b>\n" +
             "Trefí-li tě střela stejného prvku, jaký držíš v ruce, zmizí obě kouzla (ABSORBED): nic ti neudělá, jen máš prázdnou ruku. " +
             "Na tieru nezáleží. Platí to jen pro přímý zásah - výbuch vedle, otřes ani plochu na zemi nezastaví. " +

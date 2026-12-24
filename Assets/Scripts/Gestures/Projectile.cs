@@ -438,10 +438,6 @@ namespace MageCast.Gestures
                         hitSomething = true;
                     }
                 }
-                // through a rune hanging in the air: it breaks, and the shot flies on
-                if (authoritative && HangingRune.All.Count > 0)
-                    HangingRune.Struck(transform.position, transform.position + heading * (hitSomething ? nearest : distance), radius,
-                                       owner != null ? owner.GetComponent<MageCast.PlayerNet>() : null);
                 if (struckBody != null)
                 {
                     Impact(bodyPoint, bodyNormal, transform.position + heading * nearest, struckBody.transform,

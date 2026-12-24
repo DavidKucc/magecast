@@ -336,7 +336,6 @@ namespace MageCast.Gestures
         void Update()
         {
             if (IsBot) { BotTick(); return; }
-            LookForRune();
 
             // A menu or death takes the hands off the glyph -- carrying on would draw with a mouse that
             // is busy clicking buttons.
@@ -374,7 +373,7 @@ namespace MageCast.Gestures
                 return;
             }
 
-            if (!drawing && Input.GetMouseButtonDown(castButton) && Time.time >= fizzleUntil) BeginDraw(HangingRune.Pointed);
+            if (!drawing && Input.GetMouseButtonDown(castButton) && Time.time >= fizzleUntil) BeginDraw();
             else if (drawing && Input.GetMouseButton(castButton)) ContinueDraw();
             else if (drawing && !Input.GetMouseButton(castButton)) EndDraw();
         }
@@ -398,11 +397,9 @@ namespace MageCast.Gestures
 
         // ---------------------------------------------------------------- drawing
 
-        /// <summary><paramref name="found"/>: a rune hanging in the air to go on with, or null for a new one.</summary>
-        void BeginDraw(HangingRune found = null)
+        void BeginDraw()
         {
             if (cam == null) return;
-            if (found != null && !TakeUp(found)) found = null;
 
             drawing = true;
             stroke.Clear();
@@ -421,16 +418,14 @@ namespace MageCast.Gestures
             if (anim != null) anim.SetDrawing(true);
 
             cursor = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            // the pen starts in the middle of the screen, at the loose end of whatever was there
-            if (found != null) Seed(found, cursor, SeedPixels);
-            else stroke.Add(cursor);
+            stroke.Add(cursor);
             trail.Begin(steadyDraw ? SteadyHands.Gold : (Color?)null);
-            foreach (Vector2 p in stroke) trail.Push(p);
+            trail.Push(cursor);
 
             if (Networked)
             {
                 net.OwnerStrokeBegin();
-                foreach (Vector2 p in stroke) net.OwnerStrokePoint(Shared(p));
+                net.OwnerStrokePoint(Shared(cursor));
             }
         }
 
@@ -472,7 +467,7 @@ namespace MageCast.Gestures
         void UpdatePreview()
         {
             previewId = null;
-            if (stroke.Count < 8 || !Real) { trail.SetPreview(null); return; }
+            if (stroke.Count < 8 || strokeLength < minStrokeLength) { trail.SetPreview(null); return; }
 
             if (segmentRecognition)
             {
@@ -504,16 +499,14 @@ namespace MageCast.Gestures
             trail.Clear();
             if (anim != null) anim.SetDrawing(false);
 
-            bool flick = !Real;
-            EndSteady(!flick);
+            EndSteady(strokeLength >= minStrokeLength);
 
-            if (flick)
+            if (strokeLength < minStrokeLength)
             {
                 motor.SprintLocked = false;
                 Headline("CANCELLED", FailColour, 1f);    // a flick is a cancel, not a failed cast
                 Announce("too short - cancelled");
                 if (Networked) net.OwnerStrokeEnd(StrokeOutcome.Cancelled, 0);
-                if (taken) PutBack();                     // nothing was added to it: it hangs where it hung
                 return;
             }
 
@@ -579,17 +572,15 @@ namespace MageCast.Gestures
                          ? "nothing cast - " + lastSegments
                          : string.Format(System.Globalization.CultureInfo.InvariantCulture,
                                          "nothing cast (best {0}, excess {1:F2})", r.Name ?? "-", r.Excess));
-                ForgetTaken();
                 return;
             }
 
             Spell cast = SpellFor(id);
-            if (NotReady(cast)) { ForgetTaken(); return; }
+            if (NotReady(cast)) return;
 
             heldSpell = cast;
             heldQuality = quality;
             holding = true;
-            FromTaken();
             motor.SprintLocked = true;    // loaded or fast, not both -- see the class comment
             motor.SpeedMultiplier = HoldSpeed;
 
@@ -644,14 +635,8 @@ namespace MageCast.Gestures
         public float BlockLeft(Spell spell)
         {
             if (spell == null) return 0f;
-            return BlockLeft(spell, Borrowed(spell));
-        }
-
-        /// <summary>The same for a rune somebody else began (<paramref name="borrowed"/>): one's own cooldown does not hold it back, a lock does.</summary>
-        public float BlockLeft(Spell spell, bool borrowed)
-        {
             float t, left = 0f;
-            if (!borrowed && readyAt.TryGetValue(IndexOf(spell), out t)) left = Left(t);
+            if (readyAt.TryGetValue(IndexOf(spell), out t)) left = Left(t);
             return Mathf.Max(left, LockLeft(spell));
         }
 
@@ -880,10 +865,9 @@ namespace MageCast.Gestures
         /// The bot starts a rune. Everything a person pays for drawing it pays as well: slowed, no sprint,
         /// no jump, the rune forming over its head for everybody to read, and an air hit knocks it away.
         /// </summary>
-        public void BotBeginDraw(HangingRune found = null)
+        public void BotBeginDraw()
         {
             if (!BotCanStart) return;
-            if (found != null && !TakeUp(found)) return;
             drawing = true;
             stroke.Clear();
             strokeLength = 0f;
@@ -892,16 +876,8 @@ namespace MageCast.Gestures
             motor.SprintLocked = true;
             motor.JumpLocked = true;
             if (anim != null) anim.SetDrawing(true);
-            if (found != null) Seed(found, Vector2.zero, BotSeed);
-            if (Networked)
-            {
-                net.OwnerStrokeBegin();
-                foreach (Vector2 p in stroke) net.OwnerStrokePoint(p);
-            }
+            if (Networked) net.OwnerStrokeBegin();
         }
-
-        /// <summary>The longest line of a rune a bot takes up, in screen heights -- as large as a person's (SeedPixels).</summary>
-        public const float BotSeed = SeedPixels / BotScreen;
 
         /// <summary>One more point of the rune over the bot's head (screen-height units, like a person's).</summary>
         public void BotStrokePoint(Vector2 point)
@@ -930,17 +906,15 @@ namespace MageCast.Gestures
                 motor.SpeedMultiplier = 1f;
                 motor.SprintLocked = false;
                 if (Networked) net.OwnerStrokeEnd(StrokeOutcome.Fizzle, 0);
-                ForgetTaken();
                 return;
             }
 
             // a bot pays for drawing an element too soon exactly as a person does
-            if (NotReady(spell)) { ForgetTaken(); return; }
+            if (NotReady(spell)) return;
 
             heldSpell = spell;
             heldQuality = quality;
             holding = true;
-            FromTaken();
             motor.SprintLocked = true;
             motor.SpeedMultiplier = HoldSpeed;
             heldTopTierUntil = Time.time + SpellTiers.TopTierHold;
@@ -1003,8 +977,6 @@ namespace MageCast.Gestures
         {
             holding = false;
             heldSpell = null;
-            heldBorrowed = false;
-            heldFrom = 0;
             sendQueued = false;
             motor.SprintLocked = false;
             motor.SpeedMultiplier = 1f;
@@ -1016,133 +988,6 @@ namespace MageCast.Gestures
 
         /// <summary>Where a cast leaves from. Public so the aim marker traces the same line.</summary>
         public Vector3 MuzzlePoint { get { return Muzzle(); } }
-
-        // ---------------------------------------------------------------- a rune hanging in the air
-        //
-        // See HangingRune. A rune thrown away or knocked out by somebody's shot stays hanging where it was being
-        // drawn; pressing LMB with one under the crosshair goes on with it instead of starting a new one. From
-        // there on it is a rune like any other -- the whole stroke is read, old lines and new.
-
-        /// <summary>For measuring: spells made from a rune taken out of the air, on this machine.</summary>
-        public static int MadeFromHanging;
-
-        /// <summary>How long the longest line of a rune taken up is on the screen, pixels: as people draw them (median 80-95 a line, CastLog).</summary>
-        const float SeedPixels = 90f;
-
-        bool taken;                         // the rune being drawn came out of the air...
-        ushort takenId;
-        int takenLines;                     // ...with this many lines
-        bool borrowing;                     // ...and was begun by somebody else
-        bool heldBorrowed;                  // so was the one the spell in the hand was made from
-        ushort heldFrom;                    // which one that was, 0 for none
-        HangingRune.Memory takenOffline;    // what was taken, to be put back (the server keeps its own: PlayerNet)
-
-        ulong Me { get { return Networked ? net.AttackerId : Combat.Health.NoAttacker; } }
-
-        /// <summary>A spell somebody else began does not wait for this element's own cooldown: their rune, not yours.</summary>
-        bool Borrowed(Spell spell) { return borrowing || (heldBorrowed && holding && spell == heldSpell); }
-
-        /// <summary>
-        /// Something was drawn, not a twitch of the hand. Going on with a rune out of the air, that is one more line
-        /// at least; it may be a short one -- the last line of ice or earth is half the length of the others.
-        /// </summary>
-        bool Real
-        {
-            get
-            {
-                if (!taken) return strokeLength >= minStrokeLength;
-                return strokeLength >= minStrokeLength * 0.5f && RuneSegments.Lines(stroke) > takenLines;
-            }
-        }
-
-        /// <summary>The one under the crosshair, near enough: it lights up, and the hint says what it could become.</summary>
-        void LookForRune()
-        {
-            HangingRune.Pointed = null;
-            if (HangingRune.All.Count == 0 || drawing || holding || cam == null || GameInput.Blocked) return;
-            if (motor != null && motor.IsClimbing) return;
-            HangingRune.Pointed = HangingRune.Under(cam.AimOrigin, cam.AimDirection, transform);
-        }
-
-        /// <summary>
-        /// Takes it out of the air. At once on this machine; the server has the last word, because two may
-        /// reach for it in the same moment (<see cref="RuneRefused"/>).
-        /// </summary>
-        bool TakeUp(HangingRune r)
-        {
-            if (!r.Hangs) return false;
-            bool foreign = r.Author != Me;
-            if (Networked) { if (!net.OwnerTake(r)) return false; }
-            else { takenOffline = r.Remember(); r.Taken(); }
-            taken = true;
-            takenId = r.Id;
-            borrowing = foreign;
-            return true;
-        }
-
-        /// <summary>Its lines as the beginning of this stroke, the loose end at <paramref name="end"/>.</summary>
-        void Seed(HangingRune r, Vector2 end, float size)
-        {
-            Vector2[] c = r.Corners;
-            Vector2 last = c[c.Length - 1];
-            const int Points = 8;           // a line
-            for (int i = 0; i < c.Length - 1; i++)
-                for (int k = 0; k < Points; k++)
-                    stroke.Add(end + (Vector2.Lerp(c[i], c[i + 1], k / (float)Points) - last) * size);
-            stroke.Add(end);
-            takenLines = RuneSegments.Lines(stroke);
-        }
-
-        void ForgetTaken()
-        {
-            taken = borrowing = false;
-            takenId = 0;
-        }
-
-        /// <summary>A spell has been made of it.</summary>
-        void FromTaken()
-        {
-            if (taken) MadeFromHanging++;
-            heldBorrowed = borrowing;
-            heldFrom = taken ? takenId : (ushort)0;
-            ForgetTaken();
-        }
-
-        /// <summary>Let go of with nothing added: back where it hung, for the time it had left.</summary>
-        void PutBack()
-        {
-            ForgetTaken();
-            if (Networked) { net.OwnerPutBack(); return; }
-            float left = takenOffline.Until - Time.time;
-            if (left > 0.1f && !HangingRune.HasOne(takenOffline.Author))
-                HangingRune.Spawn(HangingRune.NextId(), takenOffline.Corners, takenOffline.At, left, takenOffline.Author);
-        }
-
-        /// <summary>What was drawn stays hanging where it was drawn.</summary>
-        void LeaveHanging(Vector2[] lines)
-        {
-            Vector2[] corners = HangingRune.Sized(lines);
-            Vector3 at = HangingRune.PlaceOver(transform.position);
-            if (Networked) net.OwnerHang(corners, at);
-            else HangingRune.Spawn(HangingRune.NextId(), corners, at, SpellTiers.HangSeconds, Me);
-        }
-
-        /// <summary>From the server: somebody else was there first, or it had just been broken.</summary>
-        public void RuneRefused(ushort id)
-        {
-            if (drawing && taken && takenId == id)
-            {
-                ForgetTaken();
-                AbortDraw("TOO LATE", StrokeOutcome.Cancelled);
-            }
-            else if (holding && heldFrom == id && id != 0)
-            {
-                byte index = IndexOf(heldSpell);
-                ClearHeld();
-                Headline("TOO LATE", FailColour, 1f);
-                if (Networked) net.OwnerStrokeEnd(StrokeOutcome.Lost, index);
-            }
-        }
 
         // ---------------------------------------------------------------- steady hands
         //
@@ -1245,24 +1090,18 @@ namespace MageCast.Gestures
                 string id = RuneSegments.Reading(stroke);
                 if (id != null) read = SpellFor(id);
             }
-            // Knocked out by somebody's shot, it stays hanging there; a menu or a ledge in the way undoes the
-            // draw; and the ground (a shock patch, one's own earth) shakes it to nothing.
-            After after = byFoe ? After.Hangs : locksSchool ? After.Nothing : After.Undone;
-            if (read == null) { AbortDraw("INTERRUPTED", StrokeOutcome.Interrupted, 0, 0, after); return; }
+            if (read == null) { AbortDraw("INTERRUPTED", StrokeOutcome.Interrupted); return; }
 
             byte index = IndexOf(read);
             lockedUntil[index] = Time.time + SpellTiers.SchoolLock;
-            AbortDraw("INTERRUPTED - " + read.displayName + " LOCKED", StrokeOutcome.Interrupted, index, 1, after);
+            AbortDraw("INTERRUPTED - " + read.displayName + " LOCKED", StrokeOutcome.Interrupted, index, 1);
         }
-
-        /// <summary>What becomes of a rune let go of: gone, hanging in the air, or -- one taken out of the air -- back where it was.</summary>
-        enum After { Nothing, Hangs, Undone }
 
         /// <summary>Changed your mind: the rune is thrown away. If there was something to see of it, it can be a bait.</summary>
         void CancelDraw()
         {
-            if (Real) cancelledAt = Time.time;
-            AbortDraw("CANCELLED", StrokeOutcome.Cancelled, 0, 0, After.Hangs);
+            if (strokeLength >= minStrokeLength) cancelledAt = Time.time;
+            AbortDraw("CANCELLED", StrokeOutcome.Cancelled);
         }
 
         /// <summary>
@@ -1270,15 +1109,12 @@ namespace MageCast.Gestures
         /// again to draw -- until then the mouse is back to aiming, even with the button still held.
         /// <paramref name="locked"/> = 1 tells everyone the element <paramref name="spell"/> was locked.
         /// </summary>
-        void AbortDraw(string reason, StrokeOutcome outcome, byte spell = 0, byte locked = 0, After after = After.Nothing)
+        void AbortDraw(string reason, StrokeOutcome outcome, byte spell = 0, byte locked = 0)
         {
             if (!drawing) return;
-            bool real = Real;
-            Vector2[] left = after == After.Hangs && real ? RuneSegments.Unfinished(stroke) : null;
-            bool back = taken && (after == After.Undone || (after == After.Hangs && !real));
 
             // the undo of BeginDraw, minus any grading: there is no stroke left to grade
-            EndSteady(outcome == StrokeOutcome.Cancelled && real);
+            EndSteady(outcome == StrokeOutcome.Cancelled && strokeLength >= minStrokeLength);
             drawing = false;
             stroke.Clear();
             strokeLength = 0f;
@@ -1293,10 +1129,6 @@ namespace MageCast.Gestures
             Headline(reason, FailColour, locked > 0 ? 1.6f : 1f);
             if (!IsBot) WorldPopups.Word(transform, reason, FailColour);   // a bot's is shown by the network
             if (Networked) net.OwnerStrokeEnd(outcome, spell, locked);
-
-            if (back) PutBack();
-            else ForgetTaken();
-            if (left != null) LeaveHanging(left);
         }
 
         // ---------------------------------------------------------------- recognition
@@ -1421,7 +1253,7 @@ namespace MageCast.Gestures
                 Spell s = SpellFor(id);
                 byte index = IndexOf(s);
                 float t, element = 0f, global = 0f, lockLeft = LockLeft(s);
-                if (!Borrowed(s) && readyAt.TryGetValue(index, out t)) element = Left(t);
+                if (readyAt.TryGetValue(index, out t)) element = Left(t);
                 if (globalReadyAt.TryGetValue(SpellTiers.RoleOf(index), out t)) global = Left(t);
 
                 // the sweep follows whichever timer ends last, over that timer's own length
@@ -1495,7 +1327,7 @@ namespace MageCast.Gestures
             if (spell == null) return 0f;
             byte index = IndexOf(spell);
             float t, left = 0f;
-            if (!Borrowed(spell) && readyAt.TryGetValue(index, out t)) left = Left(t);
+            if (readyAt.TryGetValue(index, out t)) left = Left(t);
             if (globalReadyAt.TryGetValue(SpellTiers.RoleOf(index), out t)) left = Mathf.Max(left, Left(t));
             return Mathf.Max(left, LockLeft(spell));
         }
@@ -2087,7 +1919,6 @@ namespace MageCast.Gestures
             const float X = 14f, Y = 12f;
             if (holding && heldSpell != null) HeldCard(X, Y);
             else if (Time.time < headlineUntil) Banner(X, Y);
-            if (HangingRune.Pointed != null) RuneHint(HangingRune.Pointed, Screen.width * 0.5f / s, Screen.height * 0.5f / s + 44f);
 
             if (Training && logCasts) Diagnostics(X, Y + 128f);
 
@@ -2212,38 +2043,6 @@ namespace MageCast.Gestures
             kx += 44f;
             kx = Key(kx, ky, "RMB") + 4f;
             GUI.Label(new Rect(kx, ky, 40f, 18f), "drop", cardSmall);
-        }
-
-        readonly List<string> hintRunes = new List<string>();
-        HangingRune hintFor;
-
-        /// <summary>
-        /// Under the crosshair while it is on a rune hanging in the air: the button that goes on with it, and what
-        /// it could become -- grey for one that could not be made now (its cooldown, if the rune is one's own, or a lock).
-        /// </summary>
-        void RuneHint(HangingRune r, float centre, float y)
-        {
-            if (hintFor != r) { hintFor = r; RuneSegments.CouldBecome(r.Corners, hintRunes); }
-            const string Text = "finish the rune";
-            bool foreign = r.Author != Me;
-            float textW = cardSmall.CalcSize(new GUIContent(Text)).x;
-            float keyW = Mathf.Max(22f, keyCap.CalcSize(new GUIContent("LMB")).x + 10f);
-            float x = centre - (keyW + 6f + textW) * 0.5f;
-            MenuArt.RoundRect(new Rect(x - 8f, y - 4f, keyW + 6f + textW + 18f, 26f), new Color(0.045f, 0.05f, 0.072f, 0.82f), 13f);
-            x = Key(x, y, "LMB", true) + 6f;
-            cardSmall.normal.textColor = new Color(1f, 1f, 1f, 0.9f);
-            GUI.Label(new Rect(x, y, textW + 4f, 18f), Text, cardSmall);
-
-            int n = Mathf.Min(hintRunes.Count, 4);
-            float w = 0f;
-            for (int i = 0; i < n; i++) w += cardState.CalcSize(new GUIContent(SpellFor(hintRunes[i]).displayName)).x + 24f;
-            x = centre - (w - 6f) * 0.5f;
-            for (int i = 0; i < n; i++)
-            {
-                Spell spell = SpellFor(hintRunes[i]);
-                bool able = BlockLeft(spell, foreign) <= SpellTiers.QueueWindow;
-                x = Chip(x, y + 28f, spell.displayName, able ? spell.colour : new Color(0.5f, 0.5f, 0.54f));
-            }
         }
 
         /// <summary>A small pill with a word on it, in a colour; returns where the next one goes.</summary>

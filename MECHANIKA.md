@@ -60,8 +60,7 @@ Kouzlo letí **z ruky na straně, kam kamera kouká přes rameno** — výchozí
 myši** přehodí kameru přes druhé rameno a kouzla pak letí z levé ruky (animace je zrcadlená).
 
 **Zrušit kreslení** jde kdykoli **pravým tlačítkem** — nic se nesešle a nic se nespotřebuje. Stejně skončí
-kreslení, když tě trefí vzduch. Co jsi stihl nakreslit, zůstane chvíli **viset ve vzduchu** a může to dokreslit
-kdokoli — viz [Tři triky s runou](#tři-triky-s-runou-od-24-12-na-zkoušku).
+kreslení, když tě trefí vzduch.
 
 ---
 
@@ -528,30 +527,11 @@ dolů jako střela, jako dřív).
 
 **Otevřené:** vlastní vzdušná plocha tě pořád vyhodí na 4 m. Jestli ji skok nahradí, rozhodne David.
 
-## Tři triky s runou (od 24. 12., na zkoušku)
+## Dva triky s runou (od 24. 12., na zkoušku)
 
-Tři nové způsoby, jak soupeře přechytračit. Všechny stojí na tom, co už ve hře je: runa je vidět, dá se zrušit
+Dva způsoby, jak soupeře přechytračit. Oba stojí na tom, co už ve hře je: runa je vidět, dá se zrušit
 a dá se přerušit. Každý má protihru. **Čísla jsou první odhad** — žádný člověk je zatím nezkusil; všechna jsou na jednom
 místě v `SpellTiers.cs`.
-
-### Runa visící ve vzduchu
-
-**Zahozená (pravým tlačítkem) nebo soupeřem vyražená runa zůstane 4 s viset tam, kde se kreslila, a dokreslit ji
-může kdokoli.** Přerušíš soupeře a sešleš jeho kouzlo — nebo necháš runu viset jako návnadu a čekáš, kdo pro ni přijde.
-
-- **jak ji dokreslit:** přijít na **7 m**, zamířit na ni (rozsvítí se zlatě, pod zaměřovačem je „LMB finish the rune“ a názvy
-  kouzel, která z ní můžou být) a držet levé. Pero začíná na jejím volném konci (kroužek). Dál je to runa jako každá jiná:
-  nad hlavou ji vidí všichni, vzduch ji vyrazí, tier dostane **celá** — staré čáry i nové,
-- **vždycky zbývá něco dokreslit:** když už to celá runa byla, poslední čára odpadne. Z „<“ (oheň) zůstane jedna čára, a ta může být
-  oheň i blesk; z jedné svislé čáry jde led, vzduch, bariéra i země,
-- **aspoň jedna nová čára:** jinak (cuknutí, zrušení, menu nebo šplhání) se runa vrátí, kde visela, a zbývá jí, co by jí zbývalo,
-- **visí nad hlavou autora** (střed 3,4 m nad zemí, pod stropem níž), takže se na ni musí podívat nahoru a **autor od ní musí o 2 m
-  poodejít**. Schválně: nikdo tak omylem nenaváže na starou runu, když chtěl začít novou,
-- **cizí runa nečeká na tvůj cooldown prvku** (ani při tvoření, ani při odeslání); zámek školy a GCD platí. Vlastní runa se řídí vším
-  jako vždycky — po přerušení je tvůj prvek 3,5 s zamčený, takže soupeř má náskok a tobě na ni zbude půl vteřiny,
-- **protihra:** vidí ji všichni a z každé dálky, a **jakékoli kouzlo, které jí proletí** (do 0,55 m od středu), ji rozbije a letí dál,
-- jedna na hráče (nová vezme starou), kdo dřív přijde, ten ji má — rozhoduje server. Smrt autora jí nevadí,
-- **nevisí** po cuknutí, po FIZZLE a po menu, a rozsype se v **šokovém poli** a od **vlastní země III**.
 
 ### Stejný prvek v ruce tě kryje
 
@@ -574,28 +554,26 @@ začneš do 4 s, ti žádné kouzlo nepřeruší — vzduch, země III ani šoko
 - když už zase kreslíš a vzduch doletí až teď, přeruší tě normálně — kdo nepočkal, nevylákal,
 - **protihra:** kolem rukou je **zlatá záře** a runa nad hlavou je zlatá, vidí to všichni i přes půl arény. Počkat 4 s, nebo hodit něco jiného než vzduch.
 
-Runa zahozená jako návnada na vzduch zůstane viset jako každá jiná, takže oba triky jdou udělat naráz.
+Třetí trik, zahozená nebo vyražená runa, která zůstala viset ve vzduchu a mohl ji kdokoli dokreslit, vydržel ve hře jen
+24. 12.: David ho zkusil a zamítl. V gitu je jako commit `5651ba8`.
 
 **Boti** (podle dovednosti): prvek, který cíl drží, nehodí (a když ho už mají v ruce, zahodí ho); když při kreslení vidí
-letět vzduch, runu pustí a nechají ho přijít naprázdno; na pevné ruce vzduchem nehází; cizí runu si všimnou do 14 m a když ji
-stihnou, dojdou ji dokreslit. Schválně do visících run nestřílejí a sami návnadu nenastražují. Vylákat přerušení stihnou jen
-z dálky: ze 14 m bot na 100 % v 13 případech z 16, v běžném boji zblízka skoro nikdy — vzduch je u nich dřív, než zareagují.
+letět vzduch, runu pustí a nechají ho přijít naprázdno; na pevné ruce vzduchem nehází. Sami návnadu
+nenastražují. Vylákat přerušení stihnou jen z dálky: ze 14 m bot na 100 % v 11 až 13 případech z 16, v běžném boji zblízka
+skoro nikdy — vzduch je u nich dřív, než zareagují.
 
-**Jak je to ověřené (24. 12.):** `Audit Spells` má pro tyhle tři triky 317 situací (všechny prvky a tiery, stěny, bariéry, voda,
-dvě střely naráz, smrt, menu, šplhání, cooldowny, boti na 0 a 100 %). `NetRunesAudit` je 20 situací po
-skutečné síti: hostí editor, druhý hráč je web v prohlížeči s vlastní myší, odezva kolem 50 ms. Souboje botů na dvou mapách
-(6 botů, 60 %, 3 min) před a po:
+**Jak je to ověřené (24. 12.):** `Audit Spells` má pro oba triky 151 situací (všechny prvky a tiery, voda, dvě střely naráz,
+smrt, menu, šplhání, cooldowny, boti na 0 a 100 %). `NetRunesAudit` je 12 situací po skutečné síti: hostí editor, druhý hráč je web
+v prohlížeči s vlastní myší. Souboje botů na dvou mapách (6 botů, 60 %, 3 min) před a po:
 
 | | Sanctum před | po | Ruins před | po |
 |---|---|---|---|---|
-| zásahy | 31 % | 26 % | 24 % | 30 % |
-| smrti za minutu | 5,0 | 4,0 | 5,0 | 5,3 |
-| od prvního zranění do smrti (medián) | 32 s | 44 s | 34 s | 20 s |
-| čas v boji | 39 % | 41 % | 38 % | 38 % |
-| pohlcené střely / visící runy / dokreslené | — | 4 / 8 / 4 | — | 11 / 6 / 3 |
+| zásahy | 31 % | 32 % | 24 % | 25 % |
+| smrti za minutu | 5,0 | 4,7 | 5,0 | 4,7 |
+| od prvního zranění do smrti (medián) | 32 s | 33 s | 34 s | 47 s |
+| čas v boji | 39 % | 42 % | 38 % | 42 % |
 
-Na jedné mapě se boje prodloužily, na druhé zkrátily. Je to jeden běh na mapu, takže rozdíly jsou nejspíš jen kolísání; jasný posun
-tempa ani jedním směrem vidět není.
+Je to jeden běh na mapu, takže menší rozdíly nic neznamenají; jasný posun tempa vidět není.
 
 ## Voda a mokrý (WET)
 

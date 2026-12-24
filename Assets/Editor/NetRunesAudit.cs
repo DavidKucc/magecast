@@ -13,8 +13,8 @@ using UnityEngine;
 namespace MageCast.EditorTools
 {
     /// <summary>
-    /// The three tricks with a rune over a real network: runes left hanging, a spell in the hand swallowing its own
-    /// element, a baited interrupt. The editor hosts; a web build in a browser is the guest and plays with its own
+    /// The two tricks with a rune over a real network: a spell in the hand swallowing its own element, and a baited
+    /// interrupt. The editor hosts; a web build in a browser is the guest and plays with its own
     /// mouse, scripted from here. The other side of every trick is a bot of the host's with its brain switched off.
     ///
     ///   1. build the web, serve Builds/Web, host from the main menu, NetRunesAudit.Prepare()
@@ -29,7 +29,7 @@ namespace MageCast.EditorTools
         const string ReportPath = "Library/NetRunesAudit.txt";
         const string Script = "Builds/Web/_guest.js", Orders = "Builds/Web/_guest.json";
 
-        const byte Fire = GestureCaster.FireId, Ice = GestureCaster.IceId, Lightning = GestureCaster.LightningId, Air = GestureCaster.AirId;
+        const byte Fire = GestureCaster.FireId, Ice = GestureCaster.IceId, Air = GestureCaster.AirId;
 
         const string Page = @"
 let q=[],id=0;
@@ -268,8 +268,8 @@ let last=0;window.__log=[];
             spot.transform.SetPositionAndRotation(place, Quaternion.Euler(0f, yaw, 0f));
             guest.ServerRespawnAt(spot.transform);
             UnityEngine.Object.Destroy(spot);
-            yield return Until(() => (guest.transform.position - place).magnitude < 0.5f && guest.Held.Value == 0 && !guest.Drawing.Value && HangingRune.All.Count == 0, 6f);
-            if (!came) log.AppendLine("  (not set: guest at " + (guest.transform.position - place) + ", holds " + guest.Held.Value + ", draws " + guest.Drawing.Value + ", runes " + HangingRune.All.Count + ")");
+            yield return Until(() => (guest.transform.position - place).magnitude < 0.5f && guest.Held.Value == 0 && !guest.Drawing.Value, 6f);
+            if (!came) log.AppendLine("  (not set: guest at " + (guest.transform.position - place) + ", holds " + guest.Held.Value + ", draws " + guest.Drawing.Value + ")");
             yield return Seconds(0.3f);
         }
 
@@ -339,12 +339,6 @@ let last=0;window.__log=[];
                 }
         }
 
-        static HangingRune RuneOf(PlayerNet p)
-        {
-            foreach (HangingRune r in HangingRune.All) if (r != null && r.Hangs && r.Author == p.AttackerId) return r;
-            return null;
-        }
-
         static string InHand(PlayerNet p) { return p.Held.Value == 0 ? "nothing" : Hands(p).SpellByIndex((byte)(p.Held.Value - 1)).displayName; }
 
         // ---------------------------------------------------------------- the tricks
@@ -358,8 +352,6 @@ let last=0;window.__log=[];
             yield return Until(() => Ping < 150, 20f);         // it is long after a map has loaded
             log.AppendLine("guest " + guest.DisplayName + " at " + place + " looking " + yaw + ", ping " + Ping + " ms");
 
-            log.AppendLine("== hanging runes");
-            yield return Hanging();
             log.AppendLine("== the same element in the hand");
             yield return Same();
             log.AppendLine("== a baited interrupt");
@@ -369,129 +361,6 @@ let last=0;window.__log=[];
             Give();
             yield return Seconds(1f);
             brain.enabled = true;
-        }
-
-        static IEnumerator Hanging()
-        {
-            // the guest throws one away
-            yield return Set(5f);
-            DrawPart(GestureTemplates.Ehwaz, 2); ThrowAway(); Give();
-            yield return Until(() => RuneOf(guest) != null, 4f);
-            HangingRune r = RuneOf(guest);
-            Check("guest throws half an air away", "2 lines over its head", r == null ? "nothing hangs" : r.Corners.Length - 1 + " lines, " + N(r.transform.position.y - guest.transform.position.y) + " m up, " + N(r.TimeLeft) + " s left",
-                  r != null && r.Corners.Length == 3 && Mathf.Abs(r.transform.position.y - guest.transform.position.y - SpellTiers.HangHeight) < 0.3f);
-
-            // the foe finishes it
-            if (r != null)
-            {
-                Vector2[] was = r.Corners;
-                Hands(foe).BotBeginDraw(r);
-                bool drew = Hands(foe).BotDrawing;
-                Vector2 last = Vector2.zero, right = new Vector2(1f, 1f).normalized;
-                for (int k = 1; k <= 6; k++) { Hands(foe).BotStrokePoint(last + right * (0.1f * k / 6f)); yield return null; }
-                last += right * 0.1f;
-                for (int k = 1; k <= 6; k++) { Hands(foe).BotStrokePoint(last + Vector2.down * (0.1f * k / 6f)); yield return null; }
-                Hands(foe).BotFinishDraw(Hands(foe).SpellByIndex(Air), CastQuality.Clean);
-                Check("the foe finishes the guest's rune", "air in its hand, nothing hanging", InHand(foe) + ", " + (RuneOf(guest) == null ? "nothing hangs" : "still hangs"),
-                      drew && foe.Held.Value == Air + 1 && RuneOf(guest) == null);
-            }
-
-            // the guest finishes the foe's, of an element it has just used itself
-            yield return Set(5f);
-            DrawWhole(GestureTemplates.Kenaz); Give();
-            yield return Until(() => guest.Held.Value == Fire + 1, 4f);
-            Check("guest draws a fire", "fire in its hand", InHand(guest), came);
-            yield return Aim(() => foe.transform.position + Vector3.up * 3.4f);
-            Act("click", 0); Give();
-            yield return Until(() => guest.Held.Value == 0, 3f);
-            yield return Seconds(1f);                   // that fire goes by, or it breaks the rune
-            yield return FoeDraws(GestureTemplates.Kenaz, 1);
-            Hands(foe).BotCancelDraw();
-            bool hangs = RuneOf(foe) != null;
-            yield return Seconds(0.4f);
-            int taken = HangingRune.TakenUp;
-            Continue(GestureTemplates.Kenaz, 1); Give();
-            yield return Until(() => guest.Held.Value != 0, 3f);
-            Check("guest finishes the foe's half fire, its own still cooling down", "fire in its hand, nothing hanging", InHand(guest) + ", " + (HangingRune.TakenUp > taken ? "taken up, " : "never taken up, ") + (RuneOf(foe) == null ? "nothing hangs" : "still hangs"),
-                  hangs && HangingRune.TakenUp > taken && guest.Held.Value == Fire + 1 && RuneOf(foe) == null);
-
-            // taken and let go of untouched
-            yield return Set(5f);
-            yield return Aim(() => foe.transform.position + Vector3.up * 3.4f);
-            yield return FoeDraws(GestureTemplates.Ehwaz, 2);
-            Hands(foe).BotCancelDraw();
-            r = RuneOf(foe);
-            Vector3 hung = r != null ? r.transform.position : Vector3.zero;
-            float until = r != null ? Time.time + r.TimeLeft : 0f;
-            yield return Seconds(0.4f);
-            taken = HangingRune.TakenUp;
-            Act("down", 0); Act("wait", 250); Act("up", 0); Give();
-            yield return Until(() => RuneOf(foe) == null, 1.5f);
-            bool tookIt = came && HangingRune.TakenUp > taken;
-            yield return Until(() => RuneOf(foe) != null, 1.5f);
-            r = RuneOf(foe);
-            Check("guest takes one up and lets go", "gone, then back where it was, with the time it had left",
-                  (tookIt ? "gone, " : "never gone, ") + (r == null ? "not back" : "back " + N((r.transform.position - hung).magnitude) + " m off, time " + N(Time.time + r.TimeLeft - until) + " s off"),
-                  tookIt && r != null && (r.transform.position - hung).magnitude < 0.05f && Mathf.Abs(Time.time + r.TimeLeft - until) < 0.1f);
-
-            // somebody was first: the host has it no more, the guest does not know yet
-            yield return Set(5f);
-            yield return Aim(() => foe.transform.position + Vector3.up * 3.4f);
-            yield return FoeDraws(GestureTemplates.Ehwaz, 2);
-            Hands(foe).BotCancelDraw();
-            yield return Seconds(0.4f);
-            r = RuneOf(foe);
-            hangs = r != null;
-            if (hangs) r.Taken();
-            Act("down", 0); Act("wait", 900); Act("up", 0); Give();
-            yield return Until(() => guest.Drawing.Value, 1.5f);
-            bool began = came;
-            yield return Until(() => !guest.Drawing.Value, 0.7f);
-            bool ended = came;
-            yield return Seconds(0.9f);
-            DrawWhole(GestureTemplates.Laguz); Give();
-            yield return Until(() => guest.Held.Value != 0, 3f);
-            Check("guest reaches for one somebody else has just got", "its hand emptied, and the next rune drawn as usual",
-                  (hangs ? "" : "nothing hung, ") + (began ? "began, " : "never began, ") + (ended ? "stopped" : "went on") + ", then drew " + InHand(guest), hangs && began && ended && guest.Held.Value == Ice + 1);
-
-            // broken by a shot, both ways
-            yield return Set(5f);
-            DrawWhole(GestureTemplates.Sowulo); Give();
-            yield return Until(() => guest.Held.Value != 0, 4f);
-            yield return Aim(() => foe.transform.position + Vector3.up * 3.4f);
-            yield return FoeDraws(GestureTemplates.Ehwaz, 2);
-            Hands(foe).BotCancelDraw();
-            yield return Seconds(0.3f);
-            int broken = HangingRune.Broken;
-            Act("click", 0); Give();
-            yield return Until(() => RuneOf(foe) == null, 1.5f);
-            Check("guest shoots the foe's rune", "broken", HangingRune.Broken > broken ? "broken" : "hangs on, the guest holds " + InHand(guest), HangingRune.Broken == broken + 1);
-
-            yield return Set(5f);
-            DrawPart(GestureTemplates.Ehwaz, 2); ThrowAway(); Give();
-            yield return Until(() => RuneOf(guest) != null, 4f);
-            r = RuneOf(guest);
-            broken = HangingRune.Broken;
-            if (r != null)
-            {
-                Vector3 from = foe.transform.position + Vector3.up * 1.35f - ahead * 0.6f;
-                foe.RequestCast(new CastData { Spell = Lightning, Quality = (byte)CastQuality.Clean, Muzzle = from, Direction = (r.transform.position - from).normalized,
-                                               Feet = foe.transform.position, SentAt = NetworkManager.Singleton.ServerTime.Time });
-                yield return Until(() => HangingRune.Broken > broken, 1.5f);
-                // and the guest saw it go: reaching for it now only begins a rune of its own, from nothing
-            }
-            Check("the foe shoots the guest's rune", "broken", HangingRune.Broken > broken ? "broken" : "hangs on", HangingRune.Broken == broken + 1);
-        }
-
-        /// <summary>The guest takes up what it looks at and draws the rest of the rune, <paramref name="hung"/> lines being there.</summary>
-        static void Continue(string rune, int hung)
-        {
-            Vector2[] c = GestureTemplates.Corners(rune);
-            float longest = 0f;
-            for (int i = 0; i < hung; i++) longest = Mathf.Max(longest, (c[i + 1] - c[i]).magnitude);
-            Act("down", 0); Act("wait", 80);
-            Lines(c, hung, c.Length - 1, 90f / longest);
-            Act("wait", 50); Act("up", 0);
         }
 
         static IEnumerator Same()
@@ -573,11 +442,8 @@ let last=0;window.__log=[];
             FoeThrows(Air, 1);
             yield return Until(() => !guest.Drawing.Value, 2f);
             bool stopped = came;
-            yield return Until(() => RuneOf(guest) != null, 1f);
-            HangingRune r = RuneOf(guest);
-            Check("air at a guest drawing a fire", "knocked out, a line of it hangs, not steady",
-                  (stopped ? "knocked out, " : "draws on, ") + (r == null ? "nothing hangs" : r.Corners.Length - 1 + " line hangs") + (guest.Steady.Value ? ", steady" : ", not steady"),
-                  stopped && r != null && r.Corners.Length == 2 && !guest.Steady.Value);
+            Check("air at a guest drawing a fire", "knocked out, not steady",
+                  (stopped ? "knocked out" : "draws on") + (guest.Steady.Value ? ", steady" : ", not steady"), stopped && !guest.Steady.Value);
             yield return Seconds(1.2f);
             Act("up", 0); DrawWhole(GestureTemplates.Kenaz); Give();
             yield return Seconds(1.6f);
