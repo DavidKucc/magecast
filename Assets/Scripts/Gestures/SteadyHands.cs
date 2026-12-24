@@ -89,7 +89,7 @@ namespace MageCast.Gestures
                 fade.color = new ParticleSystem.MinMaxGradient(g);
             }
             var r = go.GetComponent<ParticleSystemRenderer>();
-            if (material == null) material = new Material(RuntimeMaterials.Line()) { mainTexture = MenuArt.Soft };
+            if (material == null) { material = RuntimeMaterials.Line(); material.mainTexture = MenuArt.Soft; }
             r.sharedMaterial = material;
             r.renderMode = ParticleSystemRenderMode.Billboard;
             r.sortingOrder = glow ? 0 : 1;

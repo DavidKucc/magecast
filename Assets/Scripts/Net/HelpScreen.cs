@@ -174,7 +174,7 @@ namespace MageCast
             "<b>Vylákané přerušení</b>\n" +
             "Zahoď rozkreslenou runu pravým tlačítkem. Trefí-li tě do " + SpellTiers.BaitWindow + " s soupeřův vzduch (nebo země III), přišel naprázdno (BAITED) " +
             "a máš pevné ruce (STEADY HANDS): runu, kterou začneš do " + SpellTiers.SteadySeconds + " s, ti žádné kouzlo nepřeruší. Jednu. Odhodí tě to pořád. " +
-            "Soupeř vidí zlaté jiskry kolem tvých rukou: ať počká.\n\n" +
+            "Soupeř vidí zlatou záři kolem tvých rukou: ať počká.\n\n" +
             "<b>Plochy na zemi</b>\n" +
             "Oheň, led, vzduch a blesk (od tieru II) nechávají na zemi plochu. Každý smí mít najednou dvě - třetí vezme tu nejstarší. " +
             "V elektrické ploše (blesk) se nedá kreslit - runa se rozpadne. " +

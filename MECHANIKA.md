@@ -572,13 +572,30 @@ začneš do 4 s, ti žádné kouzlo nepřeruší — vzduch, země III ani šoko
 - odhoz zůstává, nebere se jen runa z ruky,
 - za jedno zahození jedna odměna; vlastní země ani šokové pole se nepočítají (nikdo na tebe nic nevyplýtval),
 - když už zase kreslíš a vzduch doletí až teď, přeruší tě normálně — kdo nepočkal, nevylákal,
-- **protihra:** kolem rukou létají **zlaté jiskry** a runa nad hlavou je zlatá, vidí to všichni. Počkat 4 s, nebo hodit něco jiného než vzduch.
+- **protihra:** kolem rukou je **zlatá záře** a runa nad hlavou je zlatá, vidí to všichni i přes půl arény. Počkat 4 s, nebo hodit něco jiného než vzduch.
 
 Runa zahozená jako návnada na vzduch zůstane viset jako každá jiná, takže oba triky jdou udělat naráz.
 
 **Boti** (podle dovednosti): prvek, který cíl drží, nehodí (a když ho už mají v ruce, zahodí ho); když při kreslení vidí
 letět vzduch, runu pustí a nechají ho přijít naprázdno; na pevné ruce vzduchem nehází; cizí runu si všimnou do 14 m a když ji
-stihnou, dojdou ji dokreslit. Schválně do visících run nestřílejí.
+stihnou, dojdou ji dokreslit. Schválně do visících run nestřílejí a sami návnadu nenastražují. Vylákat přerušení stihnou jen
+z dálky: ze 14 m bot na 100 % v 13 případech z 16, v běžném boji zblízka skoro nikdy — vzduch je u nich dřív, než zareagují.
+
+**Jak je to ověřené (24. 12.):** `Audit Spells` má pro tyhle tři triky 317 situací (všechny prvky a tiery, stěny, bariéry, voda,
+dvě střely naráz, smrt, menu, šplhání, cooldowny, boti na 0 a 100 %). `NetRunesAudit` je 20 situací po
+skutečné síti: hostí editor, druhý hráč je web v prohlížeči s vlastní myší, odezva kolem 50 ms. Souboje botů na dvou mapách
+(6 botů, 60 %, 3 min) před a po:
+
+| | Sanctum před | po | Ruins před | po |
+|---|---|---|---|---|
+| zásahy | 31 % | 26 % | 24 % | 30 % |
+| smrti za minutu | 5,0 | 4,0 | 5,0 | 5,3 |
+| od prvního zranění do smrti (medián) | 32 s | 44 s | 34 s | 20 s |
+| čas v boji | 39 % | 41 % | 38 % | 38 % |
+| pohlcené střely / visící runy / dokreslené | — | 4 / 8 / 4 | — | 11 / 6 / 3 |
+
+Na jedné mapě se boje prodloužily, na druhé zkrátily. Je to jeden běh na mapu, takže rozdíly jsou nejspíš jen kolísání; jasný posun
+tempa ani jedním směrem vidět není.
 
 ## Voda a mokrý (WET)
 
