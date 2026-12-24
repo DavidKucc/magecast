@@ -74,6 +74,18 @@ namespace MageCast.Gestures
         public const float BaitWindow = 0.8f;
         public const float SteadySeconds = 4f;
 
+        // A rune let go of half drawn hangs where it was being drawn, and whoever gets to it can finish it
+        // (HangingRune). Long enough to walk to from fighting distance, too short to be kept for later.
+        public const float HangSeconds = 4f;
+        /// <summary>From how far, over the ground, it can be taken up. Interrupting from the usual 8-12 m, you have to go and get it.</summary>
+        public const float HangReach = 7f;
+        /// <summary>How far beside it the crosshair may be, metres.</summary>
+        public const float HangAim = 0.75f;
+        /// <summary>Its middle, above the feet of whoever let go of it: over the head, so its author has to step back to look at it.</summary>
+        public const float HangHeight = 3.4f;
+        /// <summary>A spell whose path comes this near to its middle breaks it (plus the spell's own size, up to 0.3 m).</summary>
+        public const float HangRadius = 0.55f;
+
         /// <summary>The role of a spell, by its id (GestureCaster.BarrierId...). Special: the portal, one day.</summary>
         public static SpellRole RoleOf(byte spellId)
         {

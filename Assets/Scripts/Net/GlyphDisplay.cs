@@ -33,6 +33,7 @@ namespace MageCast
         bool finished;
         Color colour = Forming;
         float fadeFrom = -1f;
+        float raised;
 
         void Awake()
         {
@@ -154,7 +155,10 @@ namespace MageCast
             if (!line.enabled) return;
 
             Camera cam = Camera.main;
-            holder.position = transform.position + Vector3.up * Height;
+            // over a rune left hanging right where they stand, not through it
+            float clear = HangingRune.Over(transform.position, 1.1f) ? 1.2f : 0f;
+            raised = Mathf.MoveTowards(raised, clear, 6f * Time.deltaTime);
+            holder.position = transform.position + Vector3.up * (Height + raised);
             if (cam != null) holder.rotation = cam.transform.rotation;
         }
     }

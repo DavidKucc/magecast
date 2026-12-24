@@ -77,6 +77,12 @@ namespace MageCast.EditorTools
             add("same other", OtherElement);
             add("same cases", SameElementCases);
             add("bait", BaitedInterrupts);
+            foreach (byte spell in new[] { Fire, Ice, Bolt, Air, Earth, Ward }) { byte k = spell; add("hanging " + Names[k], () => WhatHangs(k)); }
+            add("hanging when", HangingWhen);
+            add("hanging taken", HangingTaken);
+            add("hanging let go", HangingLetGo);
+            add("hanging cooldowns", HangingCooldowns);
+            add("hanging broken", HangingBroken);
             add("speed", Speeds);
             for (int t = 1; t <= 3; t++) { int k = t; add("wall " + SpellTiers.Roman(k), () => Walls(k)); }
             foreach (string cover in new[] { "open", "a 1 m stone wall", "a barrier", "an ice wall" }) { string k = cover; add("cover " + k, () => BehindCover(k)); }
@@ -243,6 +249,7 @@ namespace MageCast.EditorTools
                 typeof(PlayerMotor).GetField("slamArmedUntil", Hidden).SetValue(m, -99f);
                 p.GetComponent<Health>().ResetToFull();
             }
+            Wipe<HangingRune>();                    // last: a hand let go of puts one back
             Put(me, 0f, 0f, 0f);
             Put(foe, 0f, 6f, 180f);
             Put(third, 40f, 40f, 0f);
@@ -1081,7 +1088,7 @@ namespace MageCast.EditorTools
             FieldInfo log = t.GetField("logCasts", Hidden);
             bool logged = (bool)log.GetValue(hands);
             log.SetValue(hands, false);                    // these are not anybody's strokes to calibrate from
-            t.GetMethod("BeginDraw", Hidden).Invoke(hands, null);
+            t.GetMethod("BeginDraw", Hidden).Invoke(hands, new object[] { null });
             var pts = (List<Vector2>)t.GetField("stroke", Hidden).GetValue(hands);
             pts.Clear();
             pts.AddRange(stroke);

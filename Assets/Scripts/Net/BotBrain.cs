@@ -108,6 +108,13 @@ namespace MageCast
         float drawStarted, drawLength, holdUntil, nextCastAt;
         int pointsSent;
         float letGoAt = -1f, letGoUntil;    // throwing the rune away before an air shot gets to it, and when that hits
+        float penScale = NewRune;       // screen heights a unit of the rune being drawn
+        const float NewRune = 0.16f;
+
+        // a rune hanging in the air it means to finish, and those it has made up its mind about
+        HangingRune fetch;
+        readonly HashSet<ushort> weighed = new HashSet<ushort>();
+        readonly List<string> couldBe = new List<string>();
         bool sameJudged;                // has seen that the target holds the element it is about to throw
 
         // What skill does. Novice = 1 - skill. The aim, the lead and the runes move with the slider all
@@ -153,7 +160,8 @@ namespace MageCast
                 target = null;
                 known.Clear();
                 seen.Clear();
-                hideUntil = dodgeUntil = dodgeAt = -1f;
+                hideUntil = dodgeUntil = dodgeAt = letGoAt = -1f;
+                fetch = null;
                 lastHealth = -1f;
                 facing = transform.eulerAngles.y;
                 return;
@@ -161,6 +169,7 @@ namespace MageCast
 
             if (Time.time >= nextThink) Think();
             WatchForShots();
+            WatchForRunes();
             Remember();
             Move();
             Cast();
@@ -382,6 +391,66 @@ namespace MageCast
             if (judged.Count > 64) judged.RemoveWhere(p => p == null);
         }
 
+        /// <summary>
+        /// A rune somebody let go of, hanging in the air (HangingRune). Seen like anything else, a reaction time
+        /// late; one that can be got to in time and would make something is worth finishing -- more often the
+        /// better the bot, and less often when it has to walk for it. Its mind is made up once for each.
+        /// </summary>
+        void WatchForRunes()
+        {
+            if (fetch != null && (!fetch.Hangs || Hiding || !targetSeen)) fetch = null;
+            if (HangingRune.All.Count == 0 || fetch != null || phase != Phase.Idle || !targetSeen || Hiding) return;
+
+            Vector3 eye = transform.position + Vector3.up * 1.6f;
+            Vector3 ahead = Quaternion.Euler(0f, facing, 0f) * Vector3.forward;
+            foreach (HangingRune r in HangingRune.All)
+            {
+                if (r == null || !r.Hangs || weighed.Contains(r.Id) || Time.time - r.BornAt < Reaction) continue;
+                Vector3 to = Flat(r.transform.position - transform.position);
+                if (to.magnitude > RuneNotice || (to.magnitude > NearbyNotice && Vector3.Angle(ahead, to) > ViewHalfAngle)) continue;
+                if (!r.SeenFrom(eye, transform)) continue;
+
+                if (weighed.Count > 64) weighed.Clear();
+                weighed.Add(r.Id);
+                float walk = Mathf.Max(0f, to.magnitude - SpellTiers.HangReach + 0.5f);
+                if (walk / 4.5f + 0.6f > r.TimeLeft || !MakesSomething(r)) continue;
+                if (rnd.NextDouble() > (walk > 0f ? 0.45f : 0.8f) * Skill) continue;
+                fetch = r;
+                nextCastAt = Mathf.Min(nextCastAt, Time.time + Rand(0.05f, 0.2f));
+                return;
+            }
+        }
+
+        /// <summary>How far off a rune in the air is noticed at all, metres.</summary>
+        const float RuneNotice = 14f;
+
+        bool MakesSomething(HangingRune r)
+        {
+            RuneSegments.CouldBecome(r.Corners, couldBe);
+            couldBe.RemoveAll(id => hands.BlockLeft(SpellOf(id), r.Author != self.AttackerId) > ReadyWithin);
+            return couldBe.Count > 0;
+        }
+
+        Spell SpellOf(string rune)
+        {
+            for (byte i = 0; i <= GestureCaster.EarthId; i++)
+                if (i != GestureCaster.MisfireId && hands.SpellByIndex(i).gesture == rune) return hands.SpellByIndex(i);
+            return null;
+        }
+
+        /// <summary>
+        /// Close enough to take it up, and not right under it: the same as a person, who has to get it under the
+        /// crosshair and can look up no more than 30 degrees.
+        /// </summary>
+        bool CanTake(HangingRune r)
+        {
+            Vector3 to = r.transform.position - transform.position;
+            float flat = Flat(to).magnitude;
+            return r.InReach(transform, -0.3f) && flat >= TooClose(to.y) && r.SeenFrom(transform.position + Vector3.up * 1.6f, transform);
+        }
+
+        static float TooClose(float above) { return Mathf.Max(0f, (above - 1.55f - SpellTiers.HangAim) / 0.577f); }
+
         /// <summary>Badly hurt, with no barrier up: out of its sight for a few seconds, then back.</summary>
         void ConsiderHiding()
         {
@@ -500,6 +569,17 @@ namespace MageCast
                     want = (side + toDir * range).normalized;
                     if (!BotNav.Open(pos, want, 1.5f)) want = Follow(last);
                     face = Yaw(toDir, facing);
+                }
+
+                // going for a rune in the air: to it, or back from right under it, with the eyes on it
+                if (fetch != null && phase == Phase.Idle)
+                {
+                    Vector3 up = fetch.transform.position - pos;
+                    Vector3 at = Flat(up);
+                    if (at.magnitude < TooClose(up.y) + 0.3f) want = at.magnitude > 0.1f ? -at.normalized : -toDir;
+                    else if (!CanTake(fetch)) want = Follow(fetch.transform.position - Vector3.up * SpellTiers.HangHeight);
+                    sprint = at.magnitude > SpellTiers.HangReach + 3f;
+                    face = Yaw(at, facing);
                 }
 
                 if (target != null) self.AimPoint.Value = last + Vector3.up * 1.3f;
@@ -627,6 +707,14 @@ namespace MageCast
                     if (target == null || !targetSeen || Hiding || Time.time < nextCastAt || !hands.BotCanStart) return;
                     float d = Vector3.Distance(Perceived, transform.position);
                     if (d > 32f) return;
+                    if (fetch != null && !CanTake(fetch)) return;                // on its way to it
+                    if (fetch != null)
+                    {
+                        Vector3 to = fetch.transform.position - transform.position;
+                        if (Mathf.Abs(Mathf.DeltaAngle(facing, Yaw(to, facing))) > 20f) return;
+                        if (FinishRune(fetch, d)) return;
+                        fetch = null;
+                    }
                     chosen = ChooseSpell(d);
                     if (chosen == null) { nextCastAt = Time.time + 0.3f; return; }
                     // under fire and hurt, with its ice: put it up as a wall in front instead of throwing it
@@ -645,6 +733,7 @@ namespace MageCast
                     }
                     RollQuality();
                     rune = GestureTemplates.Corners(chosen.gesture);
+                    penScale = NewRune;
                     int segments = rune != null ? rune.Length - 1 : 3;
                     drawLength = 0.25f + 0.2f * segments + Rand(0f, 0.2f) + 0.2f * Novice + 0.45f * Beginner;
                     drawStarted = Time.time;
@@ -705,8 +794,42 @@ namespace MageCast
             }
         }
 
-        /// <summary>A spell for the moment, from those whose rune will make a spell once drawn.</summary>
-        Spell ChooseSpell(float distance)
+        /// <summary>Goes on with a rune in the air, to whatever of the spells it could become suits the moment.</summary>
+        bool FinishRune(HangingRune r, float distance)
+        {
+            if (!MakesSomething(r)) return false;
+            borrowing = r.Author != self.AttackerId;
+            Spell pick = ChooseSpell(distance, couldBe);
+            borrowing = false;
+            if (pick == null) return false;
+            Vector2[] rest = RuneSegments.Rest(r.Corners, pick.gesture);
+            if (rest == null) return false;
+
+            hands.BotBeginDraw(r);
+            if (!hands.BotDrawing) return false;
+            chosen = pick;
+            wallMode = false;
+            RollQuality();
+            // from the loose end on, which is where the pen starts
+            rune = new Vector2[rest.Length];
+            for (int i = 0; i < rest.Length; i++) rune[i] = rest[i] - rest[0];
+            penScale = GestureCaster.BotSeed;
+            drawLength = 0.25f + 0.2f * (rune.Length - 1) + Rand(0f, 0.2f) + 0.2f * Novice + 0.45f * Beginner;
+            drawStarted = Time.time;
+            pointsSent = 0;
+            phase = Phase.Drawing;
+            fetch = null;
+            return true;
+        }
+
+        /// <summary>Choosing for a rune somebody else began: its element's own cooldown does not matter (GestureCaster.BlockLeft).</summary>
+        bool borrowing;
+
+        /// <summary>
+        /// A spell for the moment, from those whose rune will make a spell once drawn -- and, going on with a
+        /// rune out of the air, only from those it could become (<paramref name="only"/>).
+        /// </summary>
+        Spell ChooseSpell(float distance, List<string> only = null)
         {
             var options = new List<KeyValuePair<Spell, float>>();
             Spell fire = hands.SpellByIndex(GestureCaster.FireId), ice = hands.SpellByIndex(GestureCaster.IceId);
@@ -734,6 +857,7 @@ namespace MageCast
             // what they hold would swallow a shot of the same element: anything but that, if it has noticed
             byte swallowed = rnd.NextDouble() < Skill ? SeenInHand(distance) : GestureCaster.NoSpell;
             options.RemoveAll(o => hands.IndexOf(o.Key) == swallowed && o.Key != ward);
+            if (only != null) options.RemoveAll(o => !only.Contains(o.Key.gesture));
 
             // A barrier now and then for no reason is fine; one every time the attacks are not ready is
             // not -- that is filling the pause with whatever is free. Unhurt, wait for an attack instead.
@@ -754,7 +878,7 @@ namespace MageCast
         /// </summary>
         void Add(List<KeyValuePair<Spell, float>> options, Spell s, float weight)
         {
-            if (s != null && hands.BlockLeft(s) <= ReadyWithin && weight > 0f) options.Add(new KeyValuePair<Spell, float>(s, weight));
+            if (s != null && hands.BlockLeft(s, borrowing) <= ReadyWithin && weight > 0f) options.Add(new KeyValuePair<Spell, float>(s, weight));
         }
 
         /// <summary>
@@ -790,7 +914,7 @@ namespace MageCast
             {
                 float along = pointsSent / (float)total * (rune.Length - 1);
                 int i = Mathf.Min(Mathf.FloorToInt(along), rune.Length - 2);
-                Vector2 p = Vector2.Lerp(rune[i], rune[i + 1], along - i) * 0.16f;
+                Vector2 p = Vector2.Lerp(rune[i], rune[i + 1], along - i) * penScale;
                 hands.BotStrokePoint(p + new Vector2(Rand(-0.004f, 0.004f), Rand(-0.004f, 0.004f)));
             }
         }

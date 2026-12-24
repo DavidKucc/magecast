@@ -70,6 +70,8 @@ namespace MageCast.EditorTools
             HitStats.Reset();
             IceWall.Made = IceWall.Shattered = FireLine.Laid = 0;
             BotBrain.Dodges = BotBrain.Retreats = 0;
+            GestureCaster.SoakedShots = GestureCaster.Baits = GestureCaster.Unbrokens = GestureCaster.MadeFromHanging = 0;
+            HangingRune.Left = HangingRune.TakenUp = HangingRune.Broken = 0;
             BotBrain.Skill = skill;
             BotBrain.IgnoreHumans = true;
 
@@ -233,6 +235,9 @@ namespace MageCast.EditorTools
             if (toDeath.Count > 0) sb.AppendLine("  first wound to death: mean " + N(mean / toDeath.Count) + " s, median " + N(toDeath[toDeath.Count / 2]) + " s, shortest " + N(toDeath[0]) + " s, " + toDeath.Count + " deaths");
             sb.AppendLine("  wounded from: under 4 m " + byRange[0] + ", 4-8 " + byRange[1] + ", 8-12 " + byRange[2] + ", 12-18 " + byRange[3] + ", over 18 " + byRange[4]);
             sb.AppendLine("  barriers " + shields + ", ice walls " + IceWall.Made + ", fire lines " + FireLine.Laid + ", dodges " + BotBrain.Dodges + ", retreats " + BotBrain.Retreats);
+            sb.AppendLine("  same element in the hand swallowed " + GestureCaster.SoakedShots + " shots; interrupts baited " + GestureCaster.Baits + ", runes that held through one "
+                          + GestureCaster.Unbrokens + "; runes left hanging " + HangingRune.Left + ", taken up " + HangingRune.TakenUp + " (spells made of them " + GestureCaster.MadeFromHanging
+                          + "), broken " + HangingRune.Broken);
             sb.AppendLine("  " + HitStats.Report().Replace("\n", "\n  "));
  firstContact.Sort();
             sb.AppendLine("  in a fight (gave or took damage in the last 3 s) " + N(100f * fighting / Mathf.Max(1, checks)) + " % of the time alive; nobody within 18 m " + N(100f * alone / Mathf.Max(1, checks))

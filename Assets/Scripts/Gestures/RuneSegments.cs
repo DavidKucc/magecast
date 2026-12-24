@@ -343,6 +343,138 @@ namespace MageCast.Gestures
 
         // ---------------------------------------------------------------- showing it
 
+        // ---------------------------------------------------------------- a rune left half drawn (HangingRune)
+
+        /// <summary>How many lines a stroke has.</summary>
+        public static int Lines(IList<Vector2> raw) { return Mathf.Max(0, Corners(raw).Count - 1); }
+
+        static float[] AnglesOf(IList<Vector2> c)
+        {
+            var angles = new float[Mathf.Max(0, c.Count - 1)];
+            for (int i = 0; i < angles.Length; i++)
+            {
+                Vector2 d = c[i + 1] - c[i];
+                angles[i] = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+            }
+            return angles;
+        }
+
+        static float Want(Rune r, int way, int line)
+        {
+            return way == 0 ? r.Angles[line] : r.Angles[r.Angles.Length - 1 - line] + 180f;
+        }
+
+        static float Share(Rune r, int way, int line) { return r.Shares[way == 0 ? line : r.Shares.Length - 1 - line]; }
+
+        /// <summary>Whether the first <paramref name="n"/> lines are how this rune begins, with more to come; from which end, and how far off on average.</summary>
+        static bool Begins(Rune r, float[] angles, int n, out int from, out float mean)
+        {
+            from = 0;
+            mean = 999f;
+            if (r.Angles.Length <= n) return false;
+            for (int way = 0; way < 2; way++)
+            {
+                float sum = 0f, worst = 0f;
+                for (int j = 0; j < n; j++)
+                {
+                    float e = Mathf.Abs(Mathf.DeltaAngle(angles[j], Want(r, way, j)));
+                    sum += e;
+                    worst = Mathf.Max(worst, e);
+                }
+                if (worst <= MaxSegmentError && sum / n < mean) { mean = sum / n; from = way; }
+            }
+            return mean < 999f;
+        }
+
+        /// <summary>
+        /// What is left hanging of a stroke broken off: its lines, straight, corner to corner. If it already was
+        /// a whole rune its last line falls off, and so does every line no rune goes on from -- there is always a
+        /// line left to draw. Null if nothing is left.
+        /// </summary>
+        public static Vector2[] Unfinished(IList<Vector2> raw)
+        {
+            if (raw == null || raw.Count < 2) return null;
+            List<Vector2> c = Corners(raw);
+            int n = c.Count - 1;
+            string whole = Recognise(raw).Name;
+            if (whole != null && Reading(raw) == whole) n--;
+            var could = new List<string>();
+            for (; n >= 1; n--)
+            {
+                List<Vector2> left = c.GetRange(0, n + 1);
+                CouldBecome(left, could);
+                if (could.Count > 0) return left.ToArray();
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The runes these lines can be finished to, the nearest first: a beginning of it, and read as it once the
+        /// missing lines are drawn the way they should be. The two are not the same -- a line drawn well off can
+        /// leave too little of a corner to the next one (<see cref="PlainTurn"/>).
+        /// </summary>
+        public static void CouldBecome(IList<Vector2> corners, List<string> into)
+        {
+            into.Clear();
+            var off = new List<float>();
+            float[] angles = AnglesOf(corners);
+            if (angles.Length == 0) return;
+            foreach (Rune r in Runes)
+            {
+                int from;
+                float mean;
+                if (!Begins(r, angles, angles.Length, out from, out mean)) continue;
+                if (Mathf.Abs(Mathf.DeltaAngle(angles[angles.Length - 1], Want(r, from, angles.Length))) < PlainTurn) continue;
+                var whole = new List<Vector2>(corners);
+                Vector2[] rest = Rest(corners, r.Name);
+                for (int i = 1; i < rest.Length; i++) whole.Add(rest[i]);
+                if (Recognise(whole).Name != r.Name) continue;
+                int at = 0;
+                while (at < off.Count && off[at] <= mean) at++;
+                off.Insert(at, mean);
+                into.Insert(at, r.Name);
+            }
+        }
+
+        /// <summary>A bend no hand could draw so that it does not read as a corner: well over <see cref="MinTurn"/>. The runes' own are 63 degrees and more.</summary>
+        const float PlainTurn = MinTurn + 9f;
+
+        /// <summary>
+        /// The rest of a rune begun with these lines: the points to draw on through, the loose end first, as
+        /// large as what is there. For a hand that has no mouse (BotBrain). Null if they are no beginning of it.
+        /// </summary>
+        public static Vector2[] Rest(IList<Vector2> corners, string rune)
+        {
+            float[] angles = AnglesOf(corners);
+            int n = angles.Length;
+            foreach (Rune r in Runes)
+            {
+                int from;
+                float mean;
+                if (r.Name != rune || n == 0 || !Begins(r, angles, n, out from, out mean)) continue;
+
+                // how large it was being drawn, by the lines that were finished (all but the last, if there are more)
+                float length = 0f, shares = 0f;
+                for (int i = 0; i < Mathf.Max(1, n - 1); i++)
+                {
+                    length += Vector2.Distance(corners[i], corners[i + 1]);
+                    shares += Share(r, from, i);
+                }
+                float size = length / Mathf.Max(1e-4f, shares);
+
+                var points = new List<Vector2> { corners[n] };
+                float missing = Share(r, from, n - 1) * size - Vector2.Distance(corners[n - 1], corners[n]);
+                if (missing > 0.05f * size) points.Add(corners[n] + (corners[n] - corners[n - 1]).normalized * missing);
+                for (int i = n; i < r.Angles.Length; i++)
+                {
+                    float a = Want(r, from, i) * Mathf.Deg2Rad;
+                    points.Add(points[points.Count - 1] + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (Share(r, from, i) * size));
+                }
+                return points.ToArray();
+            }
+            return null;
+        }
+
         /// <summary>
         /// The stroke as it should be seen: every line that is finished drawn straight, from corner to
         /// corner, and the one still being drawn following the hand. <paramref name="finished"/> draws
