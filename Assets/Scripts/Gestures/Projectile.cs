@@ -578,6 +578,22 @@ namespace MageCast.Gestures
                 return true;
             }
 
+            // Somebody holding a spell of the same element: the two put each other out. Nothing at all comes of the
+            // shot -- no damage, nothing on them, no blast, no patch -- and the spell is gone from the hand,
+            // whatever its tier. Water is still ice's. (GestureCaster.Soaks; every copy asks, the deciding one acts.)
+            GestureCaster theirs = motor != null ? motor.GetComponent<GestureCaster>() : null;
+            if (theirs != null && theirs.Soaks(spell))
+            {
+                Tally(ShotOutcome.Barrier);
+                if (owner != null && MageCast.PlayerNet.Local != null && owner == MageCast.PlayerNet.Local.transform)
+                    MageCast.Sight.MarkMyHit(motor.transform);
+                FlashAt(at, colour, 0.9f, 2.2f);
+                if (landing != null) { Destroy(landing.gameObject); landing = null; }
+                if (authoritative) theirs.Soak();
+                End();
+                return true;
+            }
+
             if (hp != null || motor != null)
             {
                 Tally(motor == null && hp != null && hp.GetComponent<Combat.TrainingDummy>() != null

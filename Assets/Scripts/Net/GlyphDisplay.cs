@@ -92,6 +92,11 @@ namespace MageCast
                     Rebuild();
                     break;
 
+                case StrokeOutcome.Soaked:
+                    // goes out in a flash of its own colour: it did its work
+                    colour = Color.Lerp(spellColour, Color.white, 0.6f);
+                    break;
+
                 default:
                     colour = GestureCaster.FailColour;
                     break;

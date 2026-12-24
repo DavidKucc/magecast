@@ -37,6 +37,23 @@ namespace MageCast
         public readonly NetworkVariable<bool> Holding = new NetworkVariable<bool>(false,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+        /// <summary>Which spell is in the hand: its index + 1, 0 for an empty one. See <see cref="HeldElement"/>.</summary>
+        public readonly NetworkVariable<byte> Held = new NetworkVariable<byte>(0,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        /// <summary>
+        /// The spell in this player's hand as far as this machine knows, GestureCaster.NoSpell for none: what
+        /// a shot of the same element is swallowed by (GestureCaster.Soaks). On the server a spell that has just
+        /// swallowed one counts as gone at once, not only when its owner has heard of it -- two fires close
+        /// together are not both stopped by one.
+        /// </summary>
+        public byte HeldElement { get { return Held.Value == 0 || soakSpent ? GestureCaster.NoSpell : (byte)(Held.Value - 1); } }
+
+        /// <summary>When what is in the hand last changed, as seen here.</summary>
+        public float HeldSince { get; private set; }
+
+        bool soakSpent;
+
         /// <summary>Pulling up onto a ledge, for everyone else's animator: the edge (w = the floor below)
         /// and the direction into the wall. Written before Climbing, so they are there when it turns on.</summary>
         public readonly NetworkVariable<Vector4> ClimbEdge = new NetworkVariable<Vector4>(Vector4.zero,
@@ -180,6 +197,7 @@ namespace MageCast
 
             health.Changed += OnHealthChanged;
             health.Died += OnDied;
+            Held.OnValueChanged += OnHeldChanged;
             ApplyAlive(!health.IsDead);
         }
 
@@ -188,6 +206,7 @@ namespace MageCast
             All.Remove(this);
             health.Changed -= OnHealthChanged;
             health.Died -= OnDied;
+            Held.OnValueChanged -= OnHeldChanged;
 
             if (Local == this)
             {
@@ -222,10 +241,19 @@ namespace MageCast
                 ClimbInto.Value = motor.ClimbInto;
             }
             if (motor != null) Climbing.Value = motor.IsClimbing;
-            if (caster != null) Holding.Value = caster.HeldSpell != null;
+            if (caster != null) { Holding.Value = caster.HeldSpell != null; Held.Value = InHand(); }
 
             if (pendingPoints.Count > 0 && Time.time >= nextStrokeSend) FlushStroke();
         }
+
+        void OnHeldChanged(byte was, byte now)
+        {
+            HeldSince = Time.time;
+            soakSpent = false;
+        }
+
+        /// <summary>Owner: what <see cref="Held"/> should say.</summary>
+        byte InHand() { return caster.HeldSpell != null ? (byte)(caster.IndexOf(caster.HeldSpell) + 1) : (byte)0; }
 
         // ---------------------------------------------------------------- the forming glyph
 
@@ -254,6 +282,7 @@ namespace MageCast
             if (!IsSpawned) return;
             if (pendingPoints.Count > 0) FlushStroke();
             Drawing.Value = false;
+            Held.Value = InHand();
             if (IsServer) StrokeEndClientRpc(outcome, spell, tier); else StrokeEndServerRpc(outcome, spell, tier);
         }
 
@@ -312,6 +341,27 @@ namespace MageCast
                 case StrokeOutcome.Held: caster.AnnounceCreated(spell, tier); break;
                 case StrokeOutcome.Sent: if (spell == GestureCaster.MisfireId) caster.AnnounceCreated(spell, 1); break;
             }
+        }
+
+        // ---------------------------------------------------------------- the same element in the hand
+
+        /// <summary>
+        /// Server: the spell in this player's hand has just swallowed a shot of its own element. Everyone sees
+        /// it; the owner's machine, if it is another one, lets go of the spell.
+        /// </summary>
+        public void ServerSoaked(byte element)
+        {
+            if (!IsServer) return;
+            if (!IsOwner) soakSpent = true;
+            SoakedClientRpc(element);
+        }
+
+        [ClientRpc]
+        void SoakedClientRpc(byte element)
+        {
+            if (IsOwner && !IsServer) caster.LoseToSoak(element);
+            if (glyph != null) glyph.End(StrokeOutcome.Soaked, caster.SpellColour(element));
+            caster.ShowSoaked(element);
         }
 
         // ---------------------------------------------------------------- casting

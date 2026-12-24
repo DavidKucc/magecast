@@ -33,6 +33,7 @@ namespace MageCast
             public float Amount;         // damage only; the text is rebuilt from it when merged
             public bool IsDamage;
             public bool IsSpell;
+            public bool ToWhoHit;        // whoever's shot it was sees it from anywhere, like the damage of a hit
             public Color Colour;
             public int Size;
             public float Born;
@@ -73,12 +74,15 @@ namespace MageCast
                 Colour = colour, Size = big ? 28 : 23, Life = 1.8f, Rise = 0.55f });
         }
 
-        /// <summary>A plain word over somebody -- FIZZLE, INTERRUPTED, DOWN.</summary>
-        public static void Word(Transform over, string text, Color colour)
+        /// <summary>
+        /// A plain word over somebody -- FIZZLE, INTERRUPTED, DOWN. <paramref name="toWhoHit"/>: it is the answer
+        /// to a shot (ABSORBED), so whoever's shot it was reads it from any distance.
+        /// </summary>
+        public static void Word(Transform over, string text, Color colour, bool toWhoHit = false)
         {
             if (over == null) return;
             Instance.Add(new Popup {
-                Anchor = over, Point = over.position, Height = 3.0f, Text = text,
+                Anchor = over, Point = over.position, Height = 3.0f, Text = text, ToWhoHit = toWhoHit,
                 Colour = colour, Size = 17, Life = 1.3f, Rise = 0.4f });
         }
 
@@ -184,7 +188,7 @@ namespace MageCast
                 // "FIRE III", "FIZZLE" over another player tell you what they hold: only in sight, and
                 // only from fighting distance
                 float near = 1f;
-                if (!p.IsDamage && Sight.IsOtherPlayer(p.Anchor))
+                if (!p.IsDamage && Sight.IsOtherPlayer(p.Anchor) && !(p.ToWhoHit && Sight.HitByMe(p.Anchor)))
                 {
                     if (!Sight.Sees(p.Anchor)) continue;
                     near = Sight.Readable(p.Anchor, Sight.ReadRange);

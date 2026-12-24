@@ -107,6 +107,7 @@ namespace MageCast
         Vector2[] rune;
         float drawStarted, drawLength, holdUntil, nextCastAt;
         int pointsSent;
+        bool sameJudged;                // has seen that the target holds the element it is about to throw
 
         // What skill does. Novice = 1 - skill. The aim, the lead and the runes move with the slider all
         // the way along it (20 Oct): until then most of it was felt only near 0 % (novice squared), and
@@ -586,6 +587,17 @@ namespace MageCast
 
         // ------------------------------------------------------------------ casting
 
+        /// <summary>
+        /// The spell the target can be seen holding -- near enough to read the rune over their head, and up for
+        /// a reaction time -- or NoSpell. A shot of the same element would be swallowed (GestureCaster.Soaks).
+        /// </summary>
+        byte SeenInHand(float distance)
+        {
+            if (target == null || !targetSeen || distance > Sight.ReadRange || Time.time - target.HeldSince < Reaction)
+                return GestureCaster.NoSpell;
+            return target.HeldElement;
+        }
+
         void Cast()
         {
             switch (phase)
@@ -635,6 +647,7 @@ namespace MageCast
                     if (hands.BotHeldTier > 0)
                     {
                         phase = Phase.Holding;
+                        sameJudged = false;
                         holdUntil = Time.time + Rand(0.2f, 0.6f) + Beginner * Rand(0.1f, 0.6f);
                     }
                     else
@@ -646,6 +659,20 @@ namespace MageCast
 
                 case Phase.Holding:
                     if (hands.BotHeldTier == 0) { phase = Phase.Idle; nextCastAt = Time.time + 0.4f; return; }
+                    // They hold the same element: thrown at them, it would only put theirs out. A sharp bot sees it
+                    // and lets its own go for another; a dull one throws it anyway.
+                    if (!sameJudged && !wallMode && target != null
+                        && SeenInHand(Vector3.Distance(Perceived, transform.position)) == hands.IndexOf(chosen))
+                    {
+                        sameJudged = true;
+                        if (rnd.NextDouble() < 0.8f * Skill)
+                        {
+                            hands.BotDrop();
+                            phase = Phase.Idle;
+                            nextCastAt = Time.time + Rand(0.1f, 0.3f);
+                            return;
+                        }
+                    }
                     // like a person: sends when it has the target in front of it, not over its shoulder
                     if (target == null || !targetSeen || Hiding || Time.time < holdUntil || FacingError > 18f) return;
                     if (hands.BotSend(AimFor(chosen), wallMode))
@@ -681,6 +708,10 @@ namespace MageCast
             bool beingShot = known.ContainsKey(target) && Time.time - known[target].HurtMeAt < 2f;
             Add(options, ward, CastShield.Of(self.AttackerId) != null ? 0f
                              : health.Fraction < 0.4f ? 3f : beingShot ? 0.8f : 0.15f);
+
+            // what they hold would swallow a shot of the same element: anything but that, if it has noticed
+            byte swallowed = rnd.NextDouble() < Skill ? SeenInHand(distance) : GestureCaster.NoSpell;
+            options.RemoveAll(o => hands.IndexOf(o.Key) == swallowed && o.Key != ward);
 
             // A barrier now and then for no reason is fine; one every time the attacks are not ready is
             // not -- that is filling the pause with whatever is free. Unhurt, wait for an attack instead.

@@ -67,6 +67,7 @@ namespace MageCast.Gestures
         Cancelled,
         Interrupted,
         Lost,          // held too long and let go
-        WindUp         // a banked spell is about to leave -- the slot cast's tell
+        WindUp,        // a banked spell is about to leave -- the slot cast's tell
+        Soaked         // the spell in the hand swallowed a shot of its own element, and both are gone
     }
 }

@@ -23,7 +23,7 @@ namespace MageCast.EditorTools
     ///
     /// "ok" / "FAIL" is against the document; "info" is a number the document does not promise.
     /// </summary>
-    public static class SpellAudit
+    public static partial class SpellAudit
     {
         public const string ReportPath = "Library/SpellAudit.txt";
 
@@ -73,6 +73,9 @@ namespace MageCast.EditorTools
             };
             foreach (byte spell in new[] { Fire, Ice, Bolt, Air, Earth }) { byte k = spell; add("direct " + Names[k], () => DirectHits(k)); }
             add("interrupt", Interrupts);
+            foreach (byte spell in Attacks) { byte k = spell; add("same " + Names[k], () => SameElement(k)); }
+            add("same other", OtherElement);
+            add("same cases", SameElementCases);
             add("speed", Speeds);
             for (int t = 1; t <= 3; t++) { int k = t; add("wall " + SpellTiers.Roman(k), () => Walls(k)); }
             foreach (string cover in new[] { "open", "a 1 m stone wall", "a barrier", "an ice wall" }) { string k = cover; add("cover " + k, () => BehindCover(k)); }
@@ -355,7 +358,7 @@ namespace MageCast.EditorTools
                     Clear();
                     float from = Hp(foe);
                     GestureCaster hands = foe.GetComponent<GestureCaster>();
-                    Spell theirs = hands.SpellByIndex(Fire);
+                    Spell theirs = hands.SpellByIndex(spell == Fire ? Ice : Fire);      // the same element would swallow it ("same")
                     hands.BotBeginDraw();
                     hands.BotFinishDraw(theirs, CastQuality.Perfect);
                     int held = hands.HeldTier;

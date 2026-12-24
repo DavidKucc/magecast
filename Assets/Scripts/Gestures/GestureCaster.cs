@@ -726,6 +726,67 @@ namespace MageCast.Gestures
             Announce(heldSpell.displayName + " knocked down to tier " + SpellTiers.Roman(tier - 1));
         }
 
+        // ---------------------------------------------------------------- the same element in the hand
+        //
+        // A shot that strikes somebody holding a spell of its own element does nothing to them: the two put each
+        // other out, whatever their tiers, and the hand is empty. So what you hold is a shield as well -- against
+        // that one element, once, and everybody can see which (the rune over your head). The answer to it is to
+        // throw something else. Only a shot that hits the body: what is on the ground, a blast next to you or
+        // the earth shaking are nothing the hands could catch.
+
+        /// <summary>For measuring: shots swallowed, on the deciding machine.</summary>
+        public static int SoakedShots;
+
+        /// <summary>No spell at all, where a spell's index is asked for.</summary>
+        public const byte NoSpell = 255;
+
+        /// <summary>The spell in this body's hand, as far as this machine knows: its index, or NoSpell.</summary>
+        public byte HeldIndex
+        {
+            get
+            {
+                if (Networked && !net.IsOwner) return net.HeldElement;
+                return holding && heldSpell != null ? IndexOf(heldSpell) : NoSpell;
+            }
+        }
+
+        /// <summary>Whether what is in the hand would swallow a shot of this spell -- somebody else's copy of it, so by its rune.</summary>
+        public bool Soaks(Spell incoming)
+        {
+            byte held = HeldIndex;
+            return incoming != null && held != NoSpell && SpellByIndex(held).gesture == incoming.gesture;
+        }
+
+        /// <summary>Swallows it. Asked of the deciding machine only (the server, or offline).</summary>
+        public void Soak()
+        {
+            byte element = HeldIndex;
+            if (element == NoSpell) return;
+            SoakedShots++;
+            if (!Networked || net.IsOwner) LoseToSoak(element);
+            if (Networked) net.ServerSoaked(element);
+            else ShowSoaked(element);
+        }
+
+        /// <summary>On the owner's machine: the spell is gone from the hand.</summary>
+        public void LoseToSoak(byte element)
+        {
+            if (!holding || heldSpell == null || IndexOf(heldSpell) != element) return;     // sent or dropped meanwhile
+            ClearHeld();
+            Headline("ABSORBED  " + SpellByIndex(element).displayName, SpellByIndex(element).colour, 1.4f);
+        }
+
+        /// <summary>What everybody sees of it.</summary>
+        public void ShowSoaked(byte element)
+        {
+            Color c = SpellColour(element);
+            Vector3 at = transform.position + Vector3.up * 1.15f;
+            WorldPopups.Word(transform, "ABSORBED", c, true);
+            Projectile.FlashAt(at, c, 1.5f, 1.8f);
+            SpellFx.Entry ward = SpellFx.ByName("BARRIER");
+            if (ward != null) SpellFx.OneShot(ward.struck, at, 0.6f);
+        }
+
         /// <summary>
         /// Standing in a shock patch: the charge runs out of the spell in hand, a tier at a time (SpellZone).
         /// Not a hit -- no stagger, no letting go of a ledge.
