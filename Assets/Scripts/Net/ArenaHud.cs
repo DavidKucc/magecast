@@ -81,6 +81,7 @@ namespace MageCast
                 wasLocked = locked;
                 return;
             }
+            if (HelpScreen.TookEscape) { wasLocked = locked; return; }
 
             if (NetSession.IsWeb)
             {

@@ -17,6 +17,11 @@ namespace MageCast
     {
         public static bool Open;
 
+        static float escapedAt = -1f;
+
+        /// <summary>The help has just been closed with Esc: that press is used up, though Update still sees the key go down.</summary>
+        public static bool TookEscape { get { return Time.unscaledTime - escapedAt < 0.2f; } }
+
         static int tab, spell;
         static Vector2 scroll;
         static GUIStyle heading, body, tabStyle, name, small, close;
@@ -353,7 +358,7 @@ namespace MageCast
             MenuArt.EndFrame();
 
             // Esc closes the help before it closes anything else
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { Open = false; e.Use(); }
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { Open = false; escapedAt = Time.unscaledTime; e.Use(); }
             return true;
         }
 
