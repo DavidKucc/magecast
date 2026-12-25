@@ -124,6 +124,9 @@ namespace MageCast.EditorTools
                 Debug.LogError("[Build] Server " + summary.result + " with " + summary.totalErrors + " error(s)");
                 return;
             }
+            // the clips of the help: a server has no screen to show them on
+            string clips = ServerFolder + "/" + System.IO.Path.GetFileNameWithoutExtension(ServerExe) + "_Data/StreamingAssets/Help";
+            if (System.IO.Directory.Exists(clips)) System.IO.Directory.Delete(clips, true);
             WriteServerScripts();
             Debug.Log(string.Format("[Build] Server OK: {0} ({1:F1} MB, {2:F0} s)", options.locationPathName,
                                     summary.totalSize / (1024f * 1024f), summary.totalTime.TotalSeconds));

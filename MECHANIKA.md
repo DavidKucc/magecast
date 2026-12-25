@@ -1051,6 +1051,24 @@ ruce zůstává) a přímý zásah tě pustí dolů. Na 2,8 m zeď ani na 4 m pa
 
 ---
 
+## Nápověda s ukázkami (od 25. 12.)
+
+„Jak hrát" pravidla ukazuje, ne jen popisuje. Runy se v ní kreslí samy (`HelpRunes`: bílé, dokud vznikají, pak v barvě
+kouzla) a u každého kouzla, kombinace a pravidla, které jde vidět, běží krátká němá smyčka natočená přímo ve hře
+(`HelpClips`). Záložky: Ovládání, Pravidla, Kouzla (jedno kouzlo na stránku), Kombinace.
+
+- Klipy: 44 kusů, 640 × 360, 3–6 s, dohromady 18 MB, v `Assets/StreamingAssets/Help`. Se hrou se nestahují: prohlížeč si
+  klip vezme, až když je na obrazovce, a chvíli po odscrollování ho pustí. Na serveru nejsou.
+- **Když se kouzlo změní, natoč ho znovu:** trénink na mapě Ruins, `Tools/Arena/Film the Help` (všechno, asi 5 minut), nebo
+  z kódu `HelpFilm.Start("fire,combo_wave")` jen klipy, které tak začínají. Zpráva je v `Library/HelpFilm.txt`. Hrají v nich
+  tři boti s vypnutou hlavou; co dělají, je v `HelpFilmScenes.cs`. Překážky na place, prach ve vzduchu a část světla se na
+  dobu natáčení vypnou, mapa se nemění.
+- `Tools/Arena/Check the Help` ověří, že ke každé kartě klip je, žádný nepřebývá a že tři vzorové tahy u tierů hra opravdu
+  ohodnotí jako I, II a III.
+- Víc videí najednou v prohlížeči hraje jen díky `Assets/Plugins/WebGL/WebVideo.jslib`: Unity 2022.3 jinak ukáže první a ostatní
+  nechá černé (v editoru se to neprojeví).
+- Čísla v textech bere nápověda ze hry. Čísla poškození **v klipech** jsou natočená, po změně balancu se musí natočit znovu.
+
 ## Rozhodnuté, ale nepostavené
 
 **Běžný zásah trhne rukou.** Do rozkresleného tahu se přimíchá odchylka a zbytek dořeší hodnocení
